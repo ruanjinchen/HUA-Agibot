@@ -14,7 +14,7 @@ from unittest.mock import patch
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
-from hua.g1.skydive import Console, Handler
+from hua.a3.skydive import Console, Handler
 
 
 class ConsoleTests(unittest.TestCase):
@@ -22,7 +22,7 @@ class ConsoleTests(unittest.TestCase):
         args = SimpleNamespace(
             task="Test",
             operator="automation",
-            controller="motion",
+            controller="sonic",
             viewer_speed=4,
             no_sequences=False,
         )
@@ -69,13 +69,13 @@ class ConsoleTests(unittest.TestCase):
         extra = {"key": "k", "hand": "L", "step": 1}
         self.assertEqual(c.post("command", {**self.input, **extra})[0], 400)
         jog = {**self.input, **extra, "source": "jog"}
-        self.assertEqual(c.post("command", {**jog, "id": "bad", "hand": "R"})[0], 422)
+        self.assertEqual(c.post("command", {**jog, "id": "bad", "hand": "x"})[0], 422)
         self.assertIsNone(c.pending)
         self.assertEqual(c.post("command", jog)[0], 202)
         self.assertEqual(c.pending[1][0].text, "L -0.5 0 0")
 
     def test_invalid_later_step_rejects_whole_line_before_motion(self):
-        for backend in ("motion", "anchor", "sonic"):
+        for backend in ("sonic",):
             self.c.args.controller = backend
             c = Console(self.c.args)
             c.data.update(status="READY", state_version=1)
@@ -87,12 +87,12 @@ class ConsoleTests(unittest.TestCase):
                     self.assertIsNone(c.pending)
                     self.assertEqual(c.data["state_version"], 1)
             code, _ = c.post("command", {**payload, "text": "F2 | R 1 0 0"})
-            self.assertEqual(code, 422 if backend == "motion" else 202)
+            self.assertEqual(code, 202)
 
-    @unittest.skipUnless(find_spec("mujoco") and find_spec("numpy"), "install g1")
-    def test_anchor_delta_uses_commanded_heading(self):
-        from hua.g1.skydive_commands import parse_line
-        from hua.g1.skydive_telemetry import feedback
+    @unittest.skipUnless(find_spec("mujoco") and find_spec("numpy"), "install a3")
+    def test_sonic_delta_uses_commanded_heading(self):
+        from hua.a3.skydive_commands import parse_line
+        from hua.a3.skydive_telemetry import feedback
 
         start = {"base": [1, 2, 10], "reference_yaw": 0}
         end = {"base": [51, 2, 10], "reference_yaw": 0}
@@ -116,7 +116,7 @@ class ConsoleTests(unittest.TestCase):
     def test_anonymous_poll_cannot_keep_a_sequence_alive(self):
         c = self.c
         self.assertEqual(c.post("command", {**self.input, "text": "F5 | T5"})[0], 202)
-        with patch("hua.g1.skydive.time.monotonic", return_value=c.last_seen + 1):
+        with patch("hua.a3.skydive.time.monotonic", return_value=c.last_seen + 1):
             submitted = c.last_seen
             c.state()
             self.assertEqual(c.last_seen, submitted)
@@ -124,7 +124,7 @@ class ConsoleTests(unittest.TestCase):
     def test_only_original_tab_keeps_a_sequence_alive(self):
         c = self.c
         c.post("command", {**self.input, "text": "F5 | T5"}, client="tab")
-        with patch("hua.g1.skydive.HEARTBEAT_S", 0.05):
+        with patch("hua.a3.skydive.HEARTBEAT_S", 0.05):
             c.state("other")
             self.assertFalse(c.continue_sequence())
             c.state("tab")
@@ -170,9 +170,9 @@ class ConsoleTests(unittest.TestCase):
                 server.shutdown()
                 thread.join()
 
-    @unittest.skipUnless(os.getenv("HUA_TEST_G1") == "1", "set HUA_TEST_G1=1 for MuJoCo")
-    def test_native_partial_grip_and_disconnect(self):
-        from hua.g1.skydive_session import run_world
+    @unittest.skipUnless(os.getenv("HUA_TEST_A3") == "1", "set HUA_TEST_A3=1 for MuJoCo")
+    def test_rejected_reach_and_disconnect(self):
+        from hua.a3.skydive_session import run_world
 
         c = self.c
         c.data["status"] = "LOADING"
@@ -180,7 +180,7 @@ class ConsoleTests(unittest.TestCase):
 
         def drive():
             try:
-                deadline = time.monotonic() + 30
+                deadline = time.monotonic() + 90
 
                 def wait(status):
                     while time.monotonic() < deadline:
@@ -192,14 +192,14 @@ class ConsoleTests(unittest.TestCase):
 
                 wait("READY")
                 c.post("command", {**self.input, "text": "L 120 0 0 C | F10"})
-                wait("PARTIAL")
-                self.assertEqual(c.data["state_version"], 2)
+                wait("REJECTED")
+                self.assertEqual(c.data["state_version"], 1)
                 self.assertEqual(c.data["readings"]["left"]["grip"], 0)
                 self.assertEqual(c.data["history"][-1]["step"], 1)
-                c.post("command", {**self.input, "id": "b", "state_version": 2, "text": "LO | LC"})
-                wait("PAUSED")  # No heartbeat from this client
-                self.assertEqual(c.data["state_version"], 3)
-                self.assertEqual(c.data["readings"]["left"]["grip"], 0)
+                c.post("command", {**self.input, "id":"b", "state_version":1, "text":"LC | LO"})
+                wait("PAUSED")
+                self.assertEqual(c.data["state_version"], 2)
+                self.assertEqual(c.data["readings"]["left"]["grip"], 1)
             except BaseException as exc:
                 errors.append(exc)
             finally:
@@ -215,6 +215,6 @@ class ConsoleTests(unittest.TestCase):
                 raise errors[0]
             summary = json.loads((folder / "summary.json").read_text())
             self.assertEqual(summary["submits"], 2)
-            self.assertEqual(summary["segments"], 2)
+            self.assertEqual(summary["segments"], 1)
             self.assertEqual(summary["model_calls"], 0)
             self.assertIsNone(summary["skydive_client_calls"])

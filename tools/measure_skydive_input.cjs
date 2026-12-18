@@ -1,4 +1,4 @@
-// Measure browser inputs on fresh Motion worlds. The test resets and closes this console.
+// Measure browser inputs on fresh A3 worlds. The test resets and closes this console.
 const {chromium} = require('playwright-core');
 const assert = require('node:assert/strict');
 const {writeFileSync} = require('node:fs');
@@ -9,7 +9,7 @@ const get = async () => (await fetch(url+'state')).json();
 async function measure(browser) {
   const initial = await get();
   assert.equal(initial.operator,'automation');
-  assert.equal(initial.controller,'motion');
+  assert.equal(initial.controller,'sonic');
   assert.equal(initial.history.length,0);
   const p = await browser.newPage({viewport:{width:1440, height:900}});
   const keys = p.keyboard, times = [], samples = [];

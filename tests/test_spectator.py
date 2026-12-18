@@ -1,4 +1,4 @@
-"""A second, independent screen must not become an operator or an input to G1."""
+"""A second, independent screen must not become an operator or an input to A3."""
 
 import json
 import os
@@ -10,15 +10,15 @@ from http.server import ThreadingHTTPServer
 from io import BytesIO
 from types import SimpleNamespace
 
-from hua.g1.skydive import Console
-from hua.g1.spectator import Stage, StageHandler, spectator
+from hua.a3.skydive import Console
+from hua.a3.spectator import Stage, StageHandler, spectator
 
 
 class SpectatorTests(unittest.TestCase):
     def setUp(self):
         self.console = Console(
             SimpleNamespace(
-                controller="motion",
+                controller="sonic",
                 task="Test",
                 operator="automation",
                 no_sequences=False,
@@ -50,7 +50,7 @@ class SpectatorTests(unittest.TestCase):
                 self.assertEqual(status, 200)
                 self.assertEqual(
                     json.loads(body),
-                    {"controller": "motion", "status": "EXECUTING", "ms": 1880, "active": "F30"},
+                    {"controller": "sonic", "status": "EXECUTING", "ms": 1880, "active": "F30"},
                 )
                 self.assertEqual(c.last_seen, 0)
                 for path in [
@@ -73,14 +73,14 @@ class SpectatorTests(unittest.TestCase):
                 server.shutdown()
                 thread.join()
 
-    @unittest.skipUnless(os.environ.get("HUA_TEST_G1") == "1", "needs G1 renderer")
+    @unittest.skipUnless(os.environ.get("HUA_TEST_A3") == "1", "needs A3 renderer")
     def test_front_follows_heading_and_resets_without_changing_body(self):
         import mujoco as mj
         import numpy as np
         from PIL import Image
 
-        from hua.g1.kitchen import kitchen
-        from hua.g1.live_camera import LiveCamera
+        from hua.a3.live_camera import LiveCamera
+        from hua.a3.model import kitchen
 
         model = kitchen()
         initial = model.qpos0.copy()

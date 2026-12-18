@@ -10,7 +10,7 @@ else
     ollama=${HUA_OLLAMA_BIN:-ollama}
 fi
 if ! command -v "$ollama" >/dev/null || ! command -v "$python" >/dev/null; then
-    echo 'Install Ollama and the G1 Python environment first. See docs/g1.md.' >&2
+    echo 'Install Ollama and the A3 Python environment first. See docs/a3.md.' >&2
     exit 1
 fi
 if [[ $(uname -s) == Darwin ]]; then unset MUJOCO_GL PYOPENGL_PLATFORM; fi
@@ -57,4 +57,4 @@ if ! "$ollama" show "$HUA_CHAT_MODEL" >/dev/null; then
 fi
 echo "Local model · $HUA_CHAT_MODEL · server log in $log"
 # Pin the provider even if additional chat flags are passed through.
-"$python" -m hua.g1 chat --viewer-port 0 "$@" --provider hua.chat:Chat
+"$python" -m hua.a3 chat --viewer-port 0 "$@" --provider hua.chat:Chat

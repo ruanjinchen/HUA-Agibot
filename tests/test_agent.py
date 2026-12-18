@@ -15,11 +15,11 @@ HERE = Path(__file__).resolve().parents[1]
 RGB = (b"head", b"wrist", b"side")
 
 
-def trace(body="g1"):
+def trace(body="r2v2"):
     return json.loads((HERE / "examples" / "S6-D-T6" / (body + ".json")).read_bytes())
 
 
-def state(body="g1", i=0):
+def state(body="r2v2", i=0):
     return trace(body)["turns"][i]["input"]["observation"]
 
 
@@ -35,8 +35,8 @@ def reply(command="finish", version=1, **extra):
 
 
 class TraceTests(unittest.TestCase):
-    def test_both_bodies(self):
-        for body, n, rejections in [("g1", 15, [2, 4, 7]), ("r2v2", 9, [])]:
+    def test_archived_trace(self):
+        for body, n, rejections in [("r2v2", 9, [])]:
             with self.subTest(body=body):
                 rows = verify(trace(body))
                 self.assertEqual(len(rows), n)
@@ -56,13 +56,6 @@ class TraceTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "digest mismatch"):
                     verify(data)
 
-    def test_rejection_cannot_advance_clock_or_change_image(self):
-        for key, val in [("at_ms", 4801), ("rgb_sha256", ["0" * 64] * 3)]:
-            data = trace()
-            data["turns"][2][key] = val
-            with self.assertRaisesRegex(ValueError, "changed the frame"):
-                verify(data)
-
     def test_incomplete_episode(self):
         data = trace()
         data["turns"].pop()
@@ -70,7 +63,7 @@ class TraceTests(unittest.TestCase):
             verify(data)
 
     def test_independent_driver_replays_recorded_response_stream(self):
-        for body in ("g1", "r2v2"):
+        for body in ("r2v2",):
             with self.subTest(body=body):
                 self.check_driver(body)
 
@@ -111,7 +104,7 @@ class TraceTests(unittest.TestCase):
 
 class InterfaceTests(unittest.TestCase):
     def test_projection(self):
-        for body in ("g1", "r2v2"):
+        for body in ("r2v2",):
             s = state(body)
             s["object_xyz"] = "PRIVATE"
             s["cameras"][1]["segmentation"] = "PRIVATE"
@@ -128,14 +121,14 @@ class InterfaceTests(unittest.TestCase):
         s = state()
         s["cameras"].reverse()
         with self.assertRaises(ValueError):
-            Agent("g1", "Observe.", 1).capture(s)
+            Agent("r2v2", "Observe.", 1).capture(s)
         s = state()
         s["joints_rad"][0] = math.inf
         with self.assertRaises(ValueError):
-            Agent("g1", "Observe.", 1).capture(s)
+            Agent("r2v2", "Observe.", 1).capture(s)
 
     def test_rejected_payload_does_not_leak_text(self):
-        agent = Agent("g1", "Test.", 2)
+        agent = Agent("r2v2", "Test.", 2)
         agent.capture(state())
         bad = reply("forward", distance_m=0.2, frame="base_at_obs", debug="PRIVATE")
         self.assertEqual(agent.submit(bad, self.fail), "rejected")
@@ -148,7 +141,7 @@ class InterfaceTests(unittest.TestCase):
             agent.submit(reply(), self.fail)
 
     def test_backend_cannot_leak_diagnostics_or_mutate_memory(self):
-        a = Agent("g1", "Move.", 3)
+        a = Agent("r2v2", "Move.", 3)
         a.capture(state())
         packet = reply("forward", frame="base_at_obs", distance_m=0.25)
 
@@ -163,7 +156,7 @@ class InterfaceTests(unittest.TestCase):
         self.assertNotIn("PRIVATE", a.payload())
 
     def test_execution_exception_is_not_retried(self):
-        agent = Agent("g1", "Test.", 2)
+        agent = Agent("r2v2", "Test.", 2)
         agent.capture(state())
 
         def fail(_):
@@ -188,7 +181,7 @@ class InterfaceTests(unittest.TestCase):
                 decode(raw)
 
     def test_action_schema_matches_bodies(self):
-        for name in ("g1", "r2v2"):
+        for name in ("a3", "r2v2"):
             body = profile(name)
             kinds = {
                 a["properties"]["type"]["enum"][0]
@@ -196,13 +189,13 @@ class InterfaceTests(unittest.TestCase):
             }
             self.assertEqual(kinds, set(body["actions"]))
             self.assertEqual("posture" in kinds, name == "r2v2")
-            self.assertEqual("squat" in kinds, name == "g1")
+            self.assertEqual("five_point" in kinds, name == "a3")
         with self.assertRaises(ValueError):
-            profile("../g1")
+            profile("../r2v2")
 
     def test_motion_bounds(self):
-        o = state(i=1)
-        motion = json.loads(trace()["turns"][1]["reply"])["action"]
+        o = state(i=3)
+        motion = json.loads(trace()["turns"][3]["reply"])["action"]
         for key, val in [
             ("duration_s", 0.21),
             ("duration_s", 5.02),
@@ -214,7 +207,7 @@ class InterfaceTests(unittest.TestCase):
             action = copy.deepcopy(motion)
             action["actions"][0][key] = val
             with self.assertRaises(Rejected):
-                validate(action, profile("g1"), o)
+                validate(action, profile("r2v2"), o)
 
     def test_landmarks_transform_expire_and_reset(self):
         memory = Memory()

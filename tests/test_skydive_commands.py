@@ -5,7 +5,7 @@ import math
 import unittest
 from importlib.util import find_spec
 
-from hua.g1.skydive_commands import build_action, capabilities, jog, parse_line
+from hua.a3.skydive_commands import build_action, capabilities, jog, parse_line
 
 
 def command(text):
@@ -93,15 +93,14 @@ class Grammar(unittest.TestCase):
                 jog(*args)
 
     def test_capabilities_and_terminals(self):
-        for controller in ("motion", "anchor"):
+        for controller in ("sonic",):
             limits = capabilities(controller)
-            self.assertEqual(limits["right_wrist"], controller == "anchor")
+            self.assertEqual(limits["right_wrist"], controller == "sonic")
             self.assertFalse(limits["right_grip"])
             state = {"state_version": 8}
             abort = build_action(command("ABORT blocked"), state, controller)
             expected = {"type": "abort", "state_version": 8}
-            if controller == "motion":
-                expected["reason"] = "blocked"
+
             self.assertEqual(abort, expected)
             self.assertEqual(
                 build_action(command("END"), state, controller), {"type": "finish", **state}
@@ -114,128 +113,36 @@ class Grammar(unittest.TestCase):
                     build_action(command("END"), {"state_version": version}, controller)
 
 
-@unittest.skipUnless(find_spec("mujoco") and find_spec("numpy"), "install the g1 extra")
-class MotionCommands(unittest.TestCase):
-    def setUp(self):
-        self.observation = {
-            "state_version": 4,
-            "mode": "operate",
-            "tcp": {"xyz_m": [0.3, 0.15, 0.02], "quat_wxyz": [1, 0, 0, 0]},
-            "grip": {"left": 0},
-            "opening_m": {"left": 0.04},
-        }
-
-    def action(self, text, **kwargs):
-        from hua.action import validate
-        from hua.agent import profile
-
-        a = build_action(command(text), self.observation, "motion", **kwargs)
-        validate(a, profile("g1"), self.observation)
-        return a
-
-    def test_mobile_limits_and_explicit_stand(self):
-        self.assertEqual(self.action("F50")["distance_m"], 0.5)
-        self.assertEqual(self.action("T-90")["yaw_rad"], -math.pi / 2)
-        self.assertEqual(self.action("S20.6")["drop_m"], 0.206)
-        self.assertEqual(self.action("S0", squat_m=0.05)["drop_m"], 0)
-        adjust = self.action("A -9 12")
-        self.assertEqual((adjust["dx_m"], adjust["dy_m"]), (-0.09, 0.12))
-        for text in (
-            "F0",
-            "F-1",
-            "F50.1",
-            "T0",
-            "T-91",
-            "S-1",
-            "S20.61",
-            "A 0 0",
-            "A 12 12",
-            "R 1 0 0",
-        ):
-            with self.subTest(text=text), self.assertRaises(ValueError):
-                self.action(text)
-        for text in ("F1", "T1", "A -5 3"):
-            with self.assertRaisesRegex(ValueError, "S0"):
-                self.action(text, squat_m=0.05)
-
-    def test_measured_origin_timing_and_grip(self):
-        import numpy as np
-
-        original = copy.deepcopy(self.observation)
-        move, hold = self.action("L 10 2 -5 C")["actions"]
-        np.testing.assert_allclose(move["xyz_m"], [0.4, 0.17, -0.03])
-        self.assertEqual(move["duration_s"], 1.08)
-        self.assertEqual(move["grip"], 0)
-        self.assertEqual(hold, {**move, "grip": 1, "duration_s": 1.7})
-        self.assertEqual(self.observation, original)
-        self.observation["grip"]["left"] = 1
-        self.assertEqual(
-            self.action("LO")["actions"], [{**original["tcp"], "grip": 0, "duration_s": 1.7}]
-        )
-        self.assertEqual(self.action("L 0 0 1 C"), self.action("L 0 0 1"))
-        self.assertEqual(self.action(jog("U", 1, "L")), self.action("L 0 0 .5"))
-        self.observation["tcp"]["xyz_m"][0] += 0.1
-        self.observation["state_version"] += 1
-        again = self.action("L 10 2 -5")
-        self.assertEqual(again["state_version"], 5)
-        self.assertEqual(again["actions"][0]["xyz_m"][0], 0.5)
-
-    def test_increment_is_fixed_axis_rotation(self):
-        import numpy as np
-
-        from hua.g1.motion import rotation
-
-        root = math.sqrt(0.5)
-        self.observation["tcp"]["quat_wxyz"] = [root, 0, 0, root]
-        segment = self.action("L 0 0 0 90 0 0")["actions"][0]
-        np.testing.assert_allclose(
-            rotation(segment["quat_wxyz"]), [[0, -1, 0], [0, 0, -1], [1, 0, 0]], atol=1e-12
-        )
-        self.assertEqual(segment["duration_s"], 3.28)
-        self.assertEqual(segment["xyz_m"], self.observation["tcp"]["xyz_m"])
-
-    def test_native_speed_limit_drops_grip_suffix(self):
-        import numpy as np
-
-        from hua.g1.motion import parse, pose
-
-        start = pose(np.eye(3), self.observation["tcp"]["xyz_m"])
-        action = self.action("L 120 0 0 C")
-        self.assertEqual(action["actions"][0]["duration_s"], 5)
-        prefix = parse(action, 4, start, 0, workspace=None, saturate=True)
-        self.assertEqual(len(prefix), 1)
-        self.assertEqual(prefix[0].limit, "tcp_linear_speed")
-        self.assertEqual(prefix[0].grip, 0)
-
-
-@unittest.skipUnless(find_spec("scipy") and find_spec("numpy"), "install the anchor extra")
-class AnchorCommands(unittest.TestCase):
+@unittest.skipUnless(find_spec("scipy") and find_spec("numpy"), "install the a3 extra")
+class A3Commands(unittest.TestCase):
     def setUp(self):
         self.reference = {
-            "pelvis": [0, 0, 0.757, 0, 0, 0],
-            "left_wrist": [0.1, 0.2, 0.78, 16, 44, 0],
-            "right_wrist": [0.1, -0.2, 0.78, -16, 44, 0],
-            "left_ankle": [0, 0.118, 0.035, 0, 0, 0],
-            "right_ankle": [0, -0.118, 0.035, 0, 0, 0],
+            "pelvis": [0, 0, 1.069, 0, 0, 0],
+            "left_wrist": [0.1, 0.2, 0.98, 16, 44, 0],
+            "right_wrist": [0.1, -0.2, 0.98, -16, 44, 0],
+            "left_ankle": [0, 0.129, 0.06736, 0, 0, 0],
+            "right_ankle": [0, -0.129, 0.06736, 0, 0, 0],
         }
         self.observation = {
             "state_version": 9,
             "reference": self.reference,
             "grip": 0,
-            "left_tcp_xyz": [0.11, 0.3625, 0.79],
+            "left_tcp_xyz": [0.11, 0.417, 0.99],
+            "left_tcp_offset": [0.207, 0, 0],
+            "right_tcp_offset": [0.207, 0, 0],
             "measured": {
-                "left_wrist": [0.11, 0.21, 0.79, 0, 0, 90],
-                "right_wrist": [0.12, -0.21, 0.78, 0, 0, 0],
+                "left_wrist": [0.11, 0.21, 0.99, 0, 0, 90],
+                "right_wrist": [0.12, -0.21, 0.98, 0, 0, 0],
             },
         }
 
     def action(self, text, **kwargs):
         import numpy as np
 
-        from hua.g1.anchor.five_point import POINTS, decode_pose, plan
+        from hua.a3.five_point import POINTS, decode_pose, plan
 
         original = copy.deepcopy(self.observation)
-        a = build_action(command(text), self.observation, "anchor", **kwargs)
+        a = build_action(command(text), self.observation, "sonic", **kwargs)
         self.assertEqual(self.observation, original)
         path = plan(a, 9, decode_pose(np.array([self.reference[key] for key in POINTS])))
         self.assertEqual(path.steps > 0, a["support"] == "alternate")
@@ -247,7 +154,7 @@ class AnchorCommands(unittest.TestCase):
         forward = self.action("F50")
         adjust = self.action("A -5 3")
         turn = self.action("T-90")
-        squat = self.action("S9.7", standing_z=0.757)
+        squat = self.action("S9.7", standing_z=1.069)
         for key, pose in self.reference.items():
             x, y, z = pose[:3]
             np.testing.assert_allclose(forward[key][:3], [x + 0.5, y, z])
@@ -258,30 +165,30 @@ class AnchorCommands(unittest.TestCase):
                 self.assertEqual(squat[key], pose)
             else:
                 self.assertAlmostEqual(squat[key][2], pose[2] - 0.097)
-        self.assertEqual(capabilities("anchor", standing_z=0.75)["squat_cm"], 9)
+        self.assertEqual(capabilities("sonic", standing_z=1.01)["squat_cm"], 9)
         with self.assertRaises(ValueError):
-            self.action("S10", standing_z=0.757)
+            self.action("S16", standing_z=1.069)
         for key in self.reference:
             self.reference[key] = squat[key]
-        self.assertEqual(self.action("S5", standing_z=0.757)["pelvis"][2], 0.707)
-        self.assertEqual(self.action("S0", squat_m=0.097)["pelvis"][2], 0.757)
+        self.assertEqual(self.action("S5", standing_z=1.069)["pelvis"][2], 1.019)
+        self.assertEqual(self.action("S0", squat_m=0.097)["pelvis"][2], 1.069)
 
     def test_wrist_from_measured_tcp_and_unchanged_references(self):
         import numpy as np
         from scipy.spatial.transform import Rotation
 
-        from hua.g1.anchor.five_point import TCP
+        TCP = self.observation["left_tcp_offset"]
 
         left = self.action("L 1 0 0 15 0 0 C")
         wrist = left["left_wrist"]
         rotation = Rotation.from_euler("xyz", wrist[3:], degrees=True)
         tcp = wrist[:3] + rotation.apply(TCP)
-        np.testing.assert_allclose(tcp, [0.12, 0.3625, 0.79])
+        np.testing.assert_allclose(tcp, [0.12, 0.417, 0.99])
         self.assertAlmostEqual(rotation.apply([1, 0, 0])[2], math.sin(math.radians(15)))
         self.assertEqual(left["grip"], 1)
         self.assertEqual(left["support"], "both")
         right = self.action("R 5 0 10")
-        np.testing.assert_allclose(right["right_wrist"], [0.17, -0.21, 0.88, 0, 0, 0])
+        np.testing.assert_allclose(right["right_wrist"], [0.17, -0.21, 1.08, 0, 0, 0])
         close = self.action("LC")
         for key, pose in self.reference.items():
             self.assertEqual(close[key], pose)

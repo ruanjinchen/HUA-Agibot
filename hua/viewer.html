@@ -41,8 +41,8 @@ pre{margin:6px 0;overflow:auto;max-height:270px;background:#f2f5f4;padding:12px;
 </style></head>
 <body><main>
 <nav><b class="logo">HUA<span>Humanoid-Use Agent</span></b><span class="tag">Research preview &nbsp; / &nbsp; Decision replay</span></nav>
-<header><div><small id="eyebrow">Same instruction · two bodies</small><h1 id="task"></h1></div>
-<div id="switch"><button id="g1">G1<span></span></button> <button id="r2v2">R2V2<span></span></button></div></header>
+<header><div><small id="eyebrow">HUA · Decision replay</small><h1 id="task"></h1></div>
+<div id="switch"><button id="a3">AgiBot A3<span></span></button> <button id="r2v2">R2V2<span></span></button></div></header>
 <section hidden id="score" class="panel" style="margin-bottom:15px">
 <div class="line"><strong id="verdict"></strong><span id="metrics"></span></div>
 <details><summary>Independent physical checks</summary><pre id="checks"></pre></details>
@@ -59,11 +59,11 @@ pre{margin:6px 0;overflow:auto;max-height:270px;background:#f2f5f4;padding:12px;
 <div class="line"><div id="step"></div><div><button id="prev" aria-label="Previous decision">←</button> <button id="next" aria-label="Next decision">→</button></div></div>
 <div id="steps"></div><div class="sub" id="stats"></div>
 <div id="receipt" role="status"></div>
-<h2>Model observation</h2><p id="evidence"></p>
-<h2>Model progress</h2><p id="progress"></p>
+<h2>Observation</h2><p id="evidence"></p>
+<h2>Progress</h2><p id="progress"></p>
 <h2>Proposed action</h2><pre id="action"></pre>
 <details><summary>Full prompt and numerical input</summary><pre id="prompt"></pre></details>
-<details><summary>Original model reply</summary><pre id="reply"></pre></details>
+<details><summary>Original reply</summary><pre id="reply"></pre></details>
 <details><summary>SHA-256 digests</summary><pre id="hashes"></pre></details>
 </section></div>
 <footer id="foot"></footer>
@@ -73,41 +73,43 @@ pre{margin:6px 0;overflow:auto;max-height:270px;background:#f2f5f4;padding:12px;
 <script>
 "use strict";
 const $ = id => document.getElementById(id);
-const {traces, images, videos, score, controller, replay_source} = JSON.parse($("records").textContent);
-const crossReplay = replay_source === "anchor" && controller === "sonic";
+const {traces, images, videos, score, run} = JSON.parse($("records").textContent);
+const first = Object.keys(traces)[0];
+for(const name of ["a3","r2v2"]) $(name).hidden = !traces[name];
 $("records").remove();
-const media = Boolean(videos.g1), film = $("film"), cams = ["Head", "Left wrist", "Fixed side"];
+const media = Boolean(videos[first]), film = $("film"), cams = ["Head", "Left wrist", "Fixed side"];
 let body, rows, index, view = "video";
 $("media").hidden = !media;
 document.body.classList.toggle("textonly", !media);
-$("task").textContent = traces.g1.task;
+$("task").textContent = traces[first].task;
 $("foot").textContent = (media ? "Verified prompt, reply and RGB digests. Videos are for visual review." :
     "Text replay · prompt and reply digests verified. RGB images and videos are not bundled.") +
     " An accepted command or a finish request does not establish physical success. Each body is shown in one recorded episode.";
 if(score){
-  $("eyebrow").textContent = controller === "sonic"
-    ? "G1 · HUA-5P · SONIC · Dex1-1"
-    : controller === "anchor"
-    ? "G1 · HUA-5P · Anchor 1 · Dex1-1"
-    : "G1 · HUA-Motion · Stable-1000 · Dex1-1";
-  $("r2v2").hidden = true;
+  $("eyebrow").textContent = "AgiBot A3 · HUA-5P · SONIC A3-fast · OmniPicker 3";
   $("score").hidden=false;
-  $("verdict").textContent = score.diagnostics_only || score.evaluated_goal !== traces.g1.task
-    ? "Top shelf diagnostics · custom task unscored"
-    : (score.placement_complete ? "Top shelf reached" : "Top shelf criteria unmet") +
-      "  ·  " + Object.values(score.checks).filter(Boolean).length + " / " + Object.keys(score.checks).length + " checks";
-  if(score.quality && !score.diagnostics_only){
-    $("verdict").textContent += "  ·  " + Object.values(score.quality).filter(Boolean).length +
-      " / " + Object.keys(score.quality).length + " quality checks";
+  if (run) {
+    $("eyebrow").textContent += " · " + run.provider;
+    const stop = run.outcome === "request_limit" ? "Decision budget reached" : "Stopped · " + run.outcome;
+    $("note").textContent = stop + " · " + run.requests + " decisions. A rejected proposal keeps the same images and time. Select any round to see the original input and response.";
   }
-  $("metrics").textContent = (score.steps/1000).toFixed(2)+" s   ·   "+score.travel_m.toFixed(3)+" m carried   ·   "+
-    score.turn_deg.toFixed(1)+"° turned   ·   "+score.drift_mm.toFixed(2)+" mm drift";
+  if(score.exercise_checks){
+    $("verdict").textContent = score.exercise_passed ? "A3 exercise passed" : "Exercise incomplete";
+    $("metrics").textContent = (score.steps/1000).toFixed(2)+" s · "+(100*score.forward_m).toFixed(1)+" cm forward · "+(100*score.wrist_raise_m).toFixed(1)+" cm wrist lift";
+  } else {
+    $("verdict").textContent = score.diagnostics_only || score.evaluated_goal !== traces[first].task
+      ? "Top shelf diagnostics · custom task unscored"
+      : (score.placement_complete ? "Top shelf reached" : "Top shelf criteria unmet") +
+        "  ·  " + Object.values(score.checks).filter(Boolean).length + " / " + Object.keys(score.checks).length + " checks";
+    if(score.quality && !score.diagnostics_only){
+      $("verdict").textContent += "  ·  " + Object.values(score.quality).filter(Boolean).length +
+        " / " + Object.keys(score.quality).length + " quality checks";
+    }
+    $("metrics").textContent = (score.steps/1000).toFixed(2)+" s · "+
+      run.displacement_m.toFixed(2)+" m base displacement · "+score.travel_m.toFixed(2)+" m carried";
+  }
   $("checks").textContent=JSON.stringify(score,null,2);
   $("foot").textContent="Physics verified by independent torque replay. RGB and message digests verified.";
-  if(crossReplay){
-    $("eyebrow").textContent = "G1 · HUA-5P · Anchor 1 decisions → SONIC replay";
-    $("note").textContent = "Video, RGB and reconstructed inputs come from this SONIC run. Replies and progress come from the original Anchor 1 recording. No model was called during replay.";
-  }
 }
 function response(t) {
   if (t.result==="rejected" && t.error==="format") return {action:{type:"invalid"},evidence:"Malformed response",progress:"See the original reply."};
@@ -116,8 +118,8 @@ function response(t) {
 function pressed(id, value){ $(id).setAttribute("aria-pressed", String(value)); }
 function message(t){
   if(t.result === "rejected") return "Rejected before motion · " + t.error + ". No new frame.";
-  if(t.result === "finish") return crossReplay ? "Recorded finish. See the physical checks for this replay." : "Model requested completion. Physical evaluation is separate.";
-  if(t.result === "abort") return "Model stopped the episode.";
+  if(t.result === "finish") return "Completion requested. Physical evaluation is separate.";
+  if(t.result === "abort") return "Episode aborted.";
   return "Command accepted. Inspect the following observation for its effect.";
 }
 function show(n, seek){
@@ -189,5 +191,5 @@ film.ontimeupdate=()=>{
   while(n+1<rows.length && rows[n+1].at_ms <= film.currentTime*1000) n++;
   if(index!==n) show(n,false);
 };
-selectBody("g1");
+selectBody(first);
 </script></body></html>

@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import sys
 from pathlib import Path
 
 from .action import schema
@@ -10,10 +11,17 @@ from .replay import verify
 
 
 def main():
-    parser = argparse.ArgumentParser(prog="python -m hua")
+    if len(sys.argv) > 1 and sys.argv[1] not in {"schema", "replay", "-h", "--help"}:
+        from .a3.__main__ import main as simulate
+
+        return simulate()
+    parser = argparse.ArgumentParser(
+        prog="python -m hua",
+        epilog="AgiBot A3 simulation: python -m hua.a3 --help (check, demo, run, chat, skydive, verify, video, report)",
+    )
     sub = parser.add_subparsers(dest="command", required=True)
     show = sub.add_parser("schema", help="print the recorded structured response contract")
-    show.add_argument("body", choices=["g1", "r2v2"])
+    show.add_argument("body", choices=["a3", "r2v2"])
     check = sub.add_parser("replay", help="audit one or more recorded traces offline")
     check.add_argument("files", type=Path, nargs="+")
     check.add_argument("--media", type=Path, help="also check PNGs by digest in this directory")

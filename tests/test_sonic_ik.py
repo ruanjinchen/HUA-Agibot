@@ -1,27 +1,23 @@
 """Offline checks of HUA-5P reference projection. No tracking policy required."""
 
-import json
 import unittest
 from importlib.util import find_spec
 
-from hua.g1.assets import POLICY_REL, assets_root
 
-
-@unittest.skipUnless(find_spec("mujoco") and find_spec("scipy"), "requires G1 and SciPy")
+@unittest.skipUnless(find_spec("mujoco") and find_spec("scipy"), "requires A3 and SciPy")
 class ReferenceIKTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        import numpy as np
 
-        from hua.g1.model import BODY, fixture
+        from hua.a3.model import BODY, fixture
 
-        cls.model = fixture().compile()
-        cfg = json.loads((assets_root() / POLICY_REL / "config.json").read_bytes())
-        cls.q0 = np.array(cfg["default"] + cfg["external"]["default"])[:29]
+        cls.model = fixture(tools=False).compile()
+        from hua.a3.sonic.policy import DEFAULT
+        cls.q0 = DEFAULT.copy()
         cls.indices = [cls.model.joint(name).qposadr[0] for name in BODY]
 
     def setUp(self):
-        from hua.g1.sonic.ik import ReferenceIK
+        from hua.a3.sonic.ik import ReferenceIK
 
         self.ik = ReferenceIK(self.model, self.q0)
 
@@ -29,7 +25,7 @@ class ReferenceIKTests(unittest.TestCase):
         import mujoco as mj
         import numpy as np
 
-        from hua.g1.anchor.bridge import LINKS
+        from hua.a3.model import LINKS
 
         d = mj.MjData(self.model)
         d.qpos[self.indices] = q
@@ -40,7 +36,7 @@ class ReferenceIKTests(unittest.TestCase):
         import numpy as np
         from scipy.spatial.transform import Rotation
 
-        from hua.g1.anchor.five_point import quat, rot
+        from hua.a3.five_point import quat, rot
 
         frame = Rotation.from_euler("xyz", [0.1, -0.12, 2.8])
         for u in np.linspace(0, 0.12, 16):

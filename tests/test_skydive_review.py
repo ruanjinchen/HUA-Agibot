@@ -1,4 +1,4 @@
-"""Private post-session evidence for the G1 operator console."""
+"""Private post-session evidence for the A3 operator console."""
 
 import json
 import os
@@ -9,10 +9,10 @@ from importlib.util import find_spec
 from pathlib import Path
 from unittest.mock import patch
 
-from hua.g1.skydive_review import review
+from hua.a3.skydive_review import review
 
 
-@unittest.skipUnless(find_spec("mujoco") and find_spec("numpy"), "install the g1 extra")
+@unittest.skipUnless(find_spec("mujoco") and find_spec("numpy"), "install the a3 extra")
 class ReviewTests(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -22,7 +22,7 @@ class ReviewTests(unittest.TestCase):
         (self.folder / "outcome.txt").write_text("interrupted")
 
     def test_system_ffmpeg_then_bundled_binary(self):
-        from hua.g1.video import _ffmpeg
+        from hua.a3.video import _ffmpeg
 
         with patch("shutil.which", return_value="/bin/ffmpeg"):
             self.assertEqual(_ffmpeg(), "/bin/ffmpeg")
@@ -38,16 +38,16 @@ class ReviewTests(unittest.TestCase):
             path.write_bytes(b"movie")
 
         with (
-            patch("hua.g1.kitchen_eval.audit", side_effect=ValueError("invalid recording")),
-            patch("hua.g1.video.render", side_effect=render),
+            patch("hua.a3.kitchen_eval.audit", side_effect=ValueError("invalid recording")),
+            patch("hua.a3.video.render", side_effect=render),
             self.assertRaisesRegex(ValueError, "invalid recording"),
         ):
             review(self.folder)
         replay = self.folder / "replay.mp4"
         self.assertEqual(replay.read_bytes(), b"movie")
         with (
-            patch("hua.g1.kitchen_eval.audit"),
-            patch("hua.g1.video.render", side_effect=RuntimeError("encoder failure")),
+            patch("hua.a3.kitchen_eval.audit"),
+            patch("hua.a3.video.render", side_effect=RuntimeError("encoder failure")),
             self.assertRaisesRegex(RuntimeError, "encoder failure"),
         ):
             review(self.folder)
@@ -55,8 +55,8 @@ class ReviewTests(unittest.TestCase):
         self.assertFalse((self.folder / "review_sha256.json").exists())
 
     def _early_exit(self, open_body, task, outcome):
-        from hua.g1.kitchen_eval import WARMUP
-        from hua.g1.video import FPS, _ffmpeg
+        from hua.a3.kitchen_eval import WARMUP
+        from hua.a3.video import FPS, _ffmpeg
 
         folder = self.folder
         with open_body(None, folder) as body:
@@ -89,18 +89,18 @@ class ReviewTests(unittest.TestCase):
             review(folder, check=True)
         return report
 
-    @unittest.skipUnless(os.getenv("HUA_TEST_G1") == "1", "set HUA_TEST_G1=1 for MuJoCo")
-    def test_motion_reset_without_a_decision(self):
-        from hua.g1.dialogue_body import open_body
-        from hua.g1.kitchen_eval import TASK
+    @unittest.skipUnless(os.getenv("HUA_TEST_A3") == "1", "set HUA_TEST_A3=1 for MuJoCo")
+    def test_reset_without_a_decision(self):
+        from hua.a3.body import open_body
+        from hua.a3.kitchen_eval import TASK
 
         report = self._early_exit(open_body, TASK, "reset")
         self.assertFalse(report["passed"])
         self.assertFalse(report["placement_complete"])
 
-    @unittest.skipUnless(os.getenv("HUA_TEST_ANCHOR") == "1", "set HUA_TEST_ANCHOR=1 for Anchor")
-    def test_anchor_custom_goal_is_diagnostic_only(self):
-        from hua.g1.anchor.body import open_body
+    @unittest.skipUnless(os.getenv("HUA_TEST_A3") == "1", "set HUA_TEST_A3=1 for A3")
+    def test_a3_custom_goal_is_diagnostic_only(self):
+        from hua.a3.body import open_body
 
         report = self._early_exit(open_body, "Stay here.", "abort")
         self.assertTrue(report["diagnostics_only"])

@@ -18,4 +18,4 @@ keywords:
   - multimodal agents
   - mobile manipulation
   - zero-shot
-abstract: "Humanoid-Use Agent (HUA) lets a multimodal model use visual and proprioceptive feedback to generate numerical body commands. HUA-Motion specifies base and hand motions. HUA-5P coordinates pelvis, wrist and ankle poses. The software includes a G1 simulation and two-body decision traces."
+abstract: "Humanoid-Use Agent (HUA) uses visual and proprioceptive feedback to generate numerical body commands. This adaptation simulates AgiBot A3 with SONIC, OmniPicker 3 grippers and a five-point pelvis, wrist and ankle interface."

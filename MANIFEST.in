@@ -1,7 +1,9 @@
-include AGENTS.md CITATION.cff CITATION.bib README_zh.md MAC_HANDOFF.md docs/media/hku-seal.png
-include docs/media/console.png docs/media/spectator.png
+include AGENTS.md CITATION.cff CITATION.bib README_zh.md MAC_HANDOFF.md
 include tools/*.sh tools/*.command tools/*.cjs
-include hua/g1/kitchen/scene.xml hua/g1/kitchen/*.png
-recursive-include docs *.md *.svg *.webp
+recursive-include docs *.md *.png *.webp
 recursive-include examples/S6-D-T6 *.json
 recursive-include tests *.py
+include hua/a3/kitchen/room.xml hua/a3/kitchen/*.png
+recursive-include a3_description *.urdf *.STL *.txt NOTICE.sonic_for_a3
+recursive-include omnipicker_3_description *.urdf *.STL *.md package.xml gripper_control.py
+include policy/sonic/089_step136000/LICENSE policy/sonic/089_step136000/model_step_136000_a3_fast.onnx

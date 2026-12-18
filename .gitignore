@@ -13,9 +13,7 @@
 *.mp4
 *.png
 !/docs/media/hku-seal.png
-!/docs/media/console.png
-!/docs/media/spectator.png
-!/hua/g1/kitchen/*.png
+!/hua/a3/kitchen/*.png
 *.zip
 output/
 runs/
@@ -32,8 +30,7 @@ dist/
 # Generated standalone viewer
 /replay.html
 
-# Only the G1 model referenced by the verified rollout is distributed.
-!/g1_description/meshes/*.stl
-!/g1_description/meshes/*.STL
-!/policy/hua_loco/stable1000/actor.onnx
-!/policy/hua_loco/stable1000/parity.npz
+# Pinned simulation resources.
+!/a3_description/meshes/*/*.STL
+!/omnipicker_3_description/meshes/*.STL
+!/policy/sonic/089_step136000/model_step_136000_a3_fast.onnx

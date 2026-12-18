@@ -1,4 +1,4 @@
-"""Single-episode driver shared by both HUA bodies."""
+"""Shared public profiles, provider protocol and the R2V2 episode driver."""
 
 import json
 from copy import deepcopy
@@ -14,8 +14,8 @@ from .prompt import SUFFIX, SYSTEM
 
 def profile(name: str) -> dict:
     """Return a fresh copy of the body-specific public description."""
-    if name not in ("g1", "r2v2"):
-        raise ValueError("expected g1 or r2v2")
+    if name not in ("a3", "r2v2"):
+        raise ValueError("expected a3 or r2v2")
     return json.loads((Path(__file__).parent / "profiles" / (name + ".json")).read_bytes())
 
 
@@ -55,6 +55,8 @@ class Agent:
         if not isinstance(task, str) or not task.strip() or type(limit) is not int or limit <= 0:
             raise ValueError("expected an instruction and a positive decision budget")
         self.task = task
+        if body == "a3":
+            raise ValueError("Use hua.a3.runtime.simulate for the HUA-5P provider interface")
         self.body = profile(body)
         self.remaining = limit
         self.version = 1

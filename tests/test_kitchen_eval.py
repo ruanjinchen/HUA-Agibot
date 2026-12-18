@@ -5,12 +5,12 @@ import unittest
 from importlib.util import find_spec
 
 
-@unittest.skipUnless(find_spec("mujoco") and find_spec("numpy"), "install the g1 extra")
+@unittest.skipUnless(find_spec("mujoco") and find_spec("numpy"), "install the a3 extra")
 class KitchenEvaluationTests(unittest.TestCase):
     def setUp(self):
         import numpy as np
 
-        from hua.g1.kitchen_eval import _Trace
+        from hua.a3.kitchen_eval import _Trace
 
         # The gripper lifts at 100 ms, carries until 900 ms, then opens on
         # the upper shelf. The last 500 intervals begin at 1,000 ms.
@@ -34,7 +34,7 @@ class KitchenEvaluationTests(unittest.TestCase):
         t.gap[1000:] = 0.02
 
     def score(self, changes=(80, 920), outcome="finish", window=True):
-        from hua.g1.kitchen_eval import _score
+        from hua.a3.kitchen_eval import _score
 
         return _score(self.trace, changes, outcome, window, 1.0)
 
@@ -83,13 +83,19 @@ class KitchenEvaluationTests(unittest.TestCase):
         self.assertFalse(report["quality"]["independent_support"])
         self.assertFalse(report["passed"])
 
-    def test_ignore_clipped_or_rejected_grip_command(self):
-        from hua.g1.kitchen_eval import _changes
+    def test_time_and_rejected_grip_command(self):
+        from hua.a3.kitchen_eval import _changes
 
-        actions = [{"duration_s": 0.5, "grip": g} for g in (0, 1, 0)]
-        reply = json.dumps({"action": {"type": "motion", "actions": actions}})
-        row = {"at_ms": 1800, "end_ms": 2300, "result": "accepted", "reply": reply}
-        self.assertEqual(_changes([row]), [])
+        reply = json.dumps({"action": {"type": "five_point", "grip": 1}})
+        row = {
+            "at_ms": 1800,
+            "end_ms": 2300,
+            "result": "accepted",
+            "reply": reply,
+            "grip_at_ms": 2300,
+        }
+        with self.assertRaisesRegex(ValueError, "timestamp"):
+            _changes([row])
         row["end_ms"] = 2800
         self.assertEqual(_changes([row]), [500])
         row["result"] = "rejected"

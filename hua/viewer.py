@@ -1,4 +1,4 @@
-"""Build one self-contained HTML file from the paired example traces."""
+"""Build one self-contained HTML file from the verified simulation or archived example."""
 
 import argparse
 import base64
@@ -16,29 +16,37 @@ def _uri(path, mime):
 
 
 def render(directory: Path, media: Path | None = None) -> str:
-    """Audit before rendering. Do not include files unreferenced by the two records."""
-    inputs = {name: directory / (name + ".json") for name in ("g1", "r2v2")}
+    """Audit before rendering. Do not include files unreferenced by the record."""
+    inputs = {name: directory / (name + ".json") for name in ("r2v2",)}
     return _page(inputs, media)
 
 
 def render_simulation(folder: Path) -> str:
     """Use the episode's two rendered videos and the independently replayed score."""
-    from .g1.runtime import verify_episode
+    import numpy as np
+
+    from .a3.runtime import verify_episode
 
     score = verify_episode(folder)
     scene = json.loads((folder / "scene.json").read_bytes())
-    controller = scene.get("controller", "motion")
-    replay_source = None
-    if controller == "sonic":
-        replay_source = json.loads((folder / "summary.json").read_bytes()).get("replay_source")
+    if scene["robot"] != "a3":
+        raise ValueError("Expected AgiBot A3")
+    summary = json.loads((folder / "summary.json").read_bytes())
+    with np.load(folder / "audit.npz", allow_pickle=False) as samples:
+        base = samples["base"]
+        displacement = float(np.linalg.norm(base[-1, :2] - base[0, :2]))
     return _page(
-        {"g1": folder / "public/trace.json"},
+        {"a3": folder / "public/trace.json"},
         folder / "public/media",
         movie_paths={"video": folder / "replay.mp4", "hand": folder / "hand.mp4"},
         score=score,
-        controller=controller,
-        replay_source=replay_source,
-        verified_prompts=folder / "public" if controller in ("anchor", "sonic") else None,
+        run_info={
+            "provider": scene.get("decision_model", scene["provider"]),
+            "outcome": summary["outcome"],
+            "requests": summary["requests"],
+            "displacement_m": displacement,
+        },
+        verified_prompts=folder / "public",
     )
 
 
@@ -48,8 +56,7 @@ def _page(
     *,
     movie_paths=None,
     score=None,
-    controller=None,
-    replay_source=None,
+    run_info=None,
     verified_prompts=None,
 ):
     traces = {}
@@ -108,8 +115,7 @@ def _page(
             "images": images,
             "videos": videos,
             "score": score,
-            "controller": controller,
-            "replay_source": replay_source,
+            "run": run_info,
         },
         ensure_ascii=False,
         allow_nan=False,
@@ -121,7 +127,7 @@ def _page(
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("directory", type=Path, help="directory containing g1.json and r2v2.json")
+    parser.add_argument("directory", type=Path, help="directory containing r2v2.json")
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--media", type=Path, help="local PNG and MP4 bundle")
     args = parser.parse_args()

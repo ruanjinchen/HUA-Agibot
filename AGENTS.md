@@ -1,18 +1,14 @@
 # HUA development guidelines
 
-## Interfaces and compatibility
+## A3 simulation
 
-- Use `--controller hua-motion` for HUA-Motion and `--controller hua-5p` for HUA-5P. Select the HUA-5P tracker with `--backend anchor` or `--backend sonic`.
-- Preserve the legacy `motion` and `anchor` selectors, package paths, `five_point` action type and recorded controller IDs.
-- Keep archived prompts, model replies, measurements and replay digests unchanged.
+- Keep HUA-5P with SONIC and the named A3 body joint order consistent across the CLI, profiles, physics, telemetry and reports. Both wrists use OmniPicker 3. The public grip command controls the left tool.
+- Limit provider inputs to the task, public specifications, RGB images, calibration, proprioception, history and public feedback. Keep object state and contacts in the simulator and independent evaluator.
+- Verify outcomes by fresh integration of recorded motor commands. Distinguish the exercise, the kitchen placement task and custom instructions. Preserve the archived R2V2 trace and its recorded prompt.
+- Keep offline tests independent of model services. An online Codex experiment requires an explicit positive request limit.
 
-## Simulation and tests
+## Validation and packaging
 
-- Limit agent inputs to the task, robot specifications, RGB images, calibration, proprioception, history and public feedback. Keep scene ground truth in the simulator and independent evaluator.
-- Verify physical outcomes independently of the agent’s completion signal. For cross-backend replays, record both the original tracker and the replay tracker.
-- Run `python -m unittest discover -s tests -v`. Set `HUA_TEST_G1=1` for G1 integration tests. Enable `HUA_TEST_ANCHOR=1` and `HUA_TEST_SONIC=1` for the respective installed trackers. Set `OPENBLAS_NUM_THREADS=1` for replay comparisons.
-
-## Packaging
-
-- Keep versions in `pyproject.toml`, `CITATION.cff` and `CITATION.bib` in sync.
-- Check the source distribution, wheel, local links and CLI examples. Exclude credentials, private files, run directories and restricted assets from both packages.
+- Run `OPENBLAS_NUM_THREADS=1 HUA_TEST_A3=1 python -m unittest discover -s tests -v` in the A3 environment. Use `tools/check_a3_offline.sh` for a fresh exercise and repeat verification.
+- Keep versions in pyproject.toml, CITATION.cff and CITATION.bib in sync.
+- Check the source distribution, wheel, local links and CLI examples. Retain provenance for the robot, gripper and policy. Exclude credentials, private files and runs from both packages.

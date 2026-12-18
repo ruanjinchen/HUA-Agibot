@@ -1,0 +1,17 @@
+{
+  "name": "AgiBot A3",
+  "controller": "hua-5p",
+  "backend": "sonic",
+  "checkpoint": "089_step136000",
+  "policy_hz": 50,
+  "body_joints": 29,
+  "tool": "OmniPicker 3",
+  "hand": "left",
+  "stroke_m": [0, 0.02],
+  "image_wh": [640, 480],
+  "actions": {
+    "five_point": "Give pelvis, left and right wrist, left and right ankle poses in meters and degrees relative to the reference heading. Select support, grip and duration.",
+    "finish": "End the episode and request evaluation.",
+    "abort": "Stop the episode."
+  }
+}

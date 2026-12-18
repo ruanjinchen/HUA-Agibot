@@ -10,14 +10,14 @@ from pathlib import Path
 from unittest.mock import patch
 from uuid import uuid4
 
+from hua.a3.__main__ import main
 from hua.agent import Request, profile
 from hua.astra import Astra
-from hua.g1.__main__ import main
 from hua.prompt import SYSTEM
 
 REQUEST = Request(
     SYSTEM,
-    json.dumps({"task": "拿起红罐。", "body": profile("g1")}, ensure_ascii=False),
+    json.dumps({"task": "拿起红罐。", "body": profile("a3")}, ensure_ascii=False),
     (b"head", b"left wrist", b"side"),
 )
 REPLY = (
@@ -29,15 +29,19 @@ REPLY = (
 class AstraBudgetTests(unittest.TestCase):
     def test_positive_limit_required_before_starting_astra(self):
         for args in (
+            ["chat", "--codex"],
+            ["run", "--codex", "--model", "gpt-6.2-sol"],
             ["chat", "--astra"],
+            ["run", "--astra"],
+            ["run", "--viewer", "--astra"],
             ["chat", "--provider", "hua.astra:Astra"],
             ["run", "--viewer", "--provider", "hua.astra:Astra"],
         ):
             for limit in ([], ["--limit", "0"], ["--limit", "-1"]):
                 with (
                     self.subTest(args=args, limit=limit),
-                    patch.object(sys, "argv", ["hua.g1", *args, *limit]),
-                    patch("hua.g1.__main__.factory") as factory,
+                    patch.object(sys, "argv", ["hua.a3", *args, *limit]),
+                    patch("hua.a3.__main__.factory") as factory,
                     patch("sys.stderr"),
                     self.assertRaises(SystemExit) as error,
                 ):
@@ -52,6 +56,7 @@ class AstraTests(unittest.TestCase):
         self.addCleanup(stack.close)
         stack.enter_context(patch("shutil.which", return_value="/mock/bin/codex"))
         self.launch = stack.enter_context(patch("subprocess.run", side_effect=self.execute))
+        self.expected_model = "gpt-6.2-sol"
         self.events = []
         self.returncode = 0
 
@@ -74,7 +79,7 @@ class AstraTests(unittest.TestCase):
         ):
             self.assertIn(flag, args)
         self.assertEqual(value("--sandbox"), "read-only")
-        self.assertEqual(value("--model"), "gpt-6.3-astra")
+        self.assertEqual(value("--model"), self.expected_model)
         self.assertEqual(Path(value("--cd")), self.folder)
         self.assertIn('web_search="disabled"', args)
         self.assertTrue(text)
@@ -105,6 +110,18 @@ class AstraTests(unittest.TestCase):
     def test_public_input_and_verbatim_reply(self):
         with patch("builtins.print"):
             self.assertEqual(Astra().respond(REQUEST), REPLY)
+
+        args = self.launch.call_args.args[0]
+        self.assertIn('model_reasoning_effort="high"', args)
+        self.assertNotIn('service_tier="fast"', args)
+
+    def test_model_and_speed_are_per_request(self):
+        self.expected_model = "custom-vision-v7"
+        with patch("builtins.print"):
+            Astra(model=self.expected_model, effort="low", fast=True).respond(REQUEST)
+        args = self.launch.call_args.args[0]
+        self.assertIn('model_reasoning_effort="low"', args)
+        self.assertIn('service_tier="fast"', args)
 
     def test_nonzero_exit_is_not_retried_even_if_an_answer_exists(self):
         self.returncode = 1

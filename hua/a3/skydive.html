@@ -1,0 +1,830 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HUA · AgiBot A3 Operator Console</title>
+<style>
+:root {
+  color-scheme:dark;
+  --bg:#101215; --panel:#1a1d21; --inset:#131518; --line:#34383f; --border:#444951;
+  --text:#f1f3f6; --soft:#b1b8c2; --faint:#9da5b0; --accent:#ff9355; --green:#71dfac;
+  --red:#ff806f; --mono:"SFMono-Regular",Menlo,Consolas,monospace;
+  --gap:clamp(8px,1.25vh,14px); --pad:clamp(12px,1.55vw,28px);
+  font:14px/1.35 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  background:var(--bg); color:var(--text);
+}
+* {box-sizing:border-box; min-width:0}
+body {margin:0}
+button,input {color:inherit; font:inherit}
+button {display:inline-flex; align-items:center; justify-content:center; gap:7px; cursor:pointer;
+  border:1px solid var(--border); border-radius:7px; background:#25282d; padding:0 12px;
+  white-space:nowrap; font-weight:550; height:34px}
+button:enabled:hover {background:#363a40; border-color:#636a73}
+button:enabled:active {background:#444a52}
+button:disabled {opacity:.43; cursor:default}
+button:focus-visible, input:focus-visible {outline:2px solid var(--accent); outline-offset:2px}
+svg {width:16px; height:16px; fill:none; stroke:currentColor; stroke-linecap:round;
+  stroke-linejoin:round; stroke-width:1.7; flex:none}
+[hidden] {display:none!important}
+.mono,code,kbd,output {font:13px/1.3 var(--mono); font-variant-numeric:tabular-nums}
+code {color:var(--accent)}
+.row,.spread {display:flex; align-items:center; gap:10px}
+.spread {justify-content:space-between}
+.eyebrow {font-size:11px; color:var(--soft); font-weight:650; letter-spacing:1px; text-transform:uppercase}
+.ellipsis {white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.ghost {height:28px; padding:0 7px; border:1px solid transparent; background:transparent; color:var(--soft); font-size:13px}
+.ghost:enabled:hover {color:white; background:#2d3035; border-color:transparent}
+.pane {background:var(--panel); border:1px solid var(--line); border-radius:10px; overflow:hidden}
+#app {height:100dvh; min-height:530px; margin:auto; max-width:2048px;
+  padding:0 var(--pad) var(--gap); display:grid; grid-template-rows:auto auto minmax(0,1fr) auto; gap:var(--gap)}
+header {height:clamp(50px,6.8vh,72px); padding-top:var(--gap)}
+.brand {gap:8px; font-size:22px; letter-spacing:-.8px; font-weight:750}
+.brand svg {width:28px; height:28px; fill:var(--accent); stroke:none}
+.brand span {color:var(--soft); font-weight:480; letter-spacing:-.3px; font-size:18px}
+.divider {width:1px; height:22px; margin:0 7px; background:var(--border)}
+#controller {font-weight:600; white-space:nowrap; font-size:15px}
+#status {display:flex; align-items:center; gap:8px; border-radius:20px; background:color-mix(in srgb,currentColor 10%,transparent);
+  color:var(--accent); padding:6px 12px; letter-spacing:.5px; font:600 12px var(--mono)}
+#status::before {content:""; width:7px; height:7px; border-radius:50%; background:currentColor}
+#status[data-state=READY] {color:var(--green)}
+#status:is([data-state=PAUSED],[data-state=FINISHED],[data-state=CLOSED]) {color:var(--soft)}
+#status:is([data-state=OFFLINE],[data-state=ERROR],[data-state=REJECTED]) {color:var(--red)}
+#status[data-state=EXECUTING]::before {animation:pulse .85s ease-in-out alternate infinite}
+@keyframes pulse {to {opacity:.35}}
+.clock {color:var(--soft); gap:16px; font-size:13px; white-space:nowrap}
+.clock output {color:var(--text); padding-left:4px}
+#stop {background:#392323; border-color:#894d45; color:#ff9083}
+#stop:enabled:hover {background:#5d2c29}
+#stop b {background:currentColor; width:10px; height:10px; border-radius:2px}
+#resume:enabled {color:var(--green); border-color:#47795f}
+.session {gap:6px}
+#taskBar {width:100%; height:clamp(36px,5.5vh,56px); padding:0 14px; border-radius:8px;
+  justify-content:start; gap:15px; text-align:left; background:#191c20; border-color:var(--line)}
+#taskBar .eyebrow {color:var(--accent); border-right:1px solid var(--border); padding-right:14px}
+#task {flex:1; font-size:15px; font-weight:500}
+#taskBar svg {color:var(--faint)}
+main {display:grid; gap:var(--gap); grid-template-columns:minmax(0,1fr) clamp(328px,26vw,440px); min-height:0}
+#views {min-height:0; display:grid; gap:var(--gap); grid-template-columns:2fr 1fr; grid-template-rows:1fr 1fr}
+.camera {height:auto; min-height:0; display:grid; grid-template-rows:auto minmax(0,1fr); padding:0; gap:0;
+  grid-template-columns:1fr; background:#08090a; border-color:var(--line); border-radius:9px; overflow:hidden}
+.camera:enabled:hover {background:#08090a; border-color:#888f98}
+.camera.main {grid-row:1 / 3; grid-column:1}
+.caption {padding:0 12px; height:clamp(28px,4.3vh,38px); background:var(--panel); font-size:13px; font-weight:580}
+.camera:hover .caption {background:#292d32}
+.camera .index {font-size:11px; color:var(--faint)}
+.camera.main .index {color:var(--accent)}
+.caption .meta {font:11px var(--mono); letter-spacing:.7px; color:var(--soft)}
+.camera img {width:100%; height:100%; min-height:0; object-fit:contain; display:block}
+.camera img:not([src]) {visibility:hidden}
+.wait {color:var(--soft); place-self:center; font-weight:400; font-size:13px}
+aside {display:grid; grid-template-rows:auto minmax(0,1fr); gap:var(--gap); min-height:0;
+  --side:clamp(12px,1.25vw,21px); --rh:clamp(6px,1.1vh,13px)}
+.title {padding:0 var(--side); height:clamp(35px,5.25vh,54px); border-bottom:1px solid var(--line)}
+.title h2 {font-size:15px; letter-spacing:-.2px; font-weight:600; margin:0}
+.title .ghost {margin-right:-7px}
+#bodyReadings {padding:0 var(--side)}
+#bodyReadings > *+* {border-top:1px solid var(--line)}
+#readout {padding:var(--rh) 0}
+.segment {display:flex; gap:3px; padding:3px; background:var(--bg); border-radius:8px}
+.segment button { padding:0 10px; height:30px; border-radius:5px; background:none; border:1px solid transparent; color:var(--soft); font-size:13px}
+.segment button[aria-pressed=true] {color:var(--text); background:#30343a; border-color:var(--border)}
+.segment.mini {gap:1px; padding:2px; border-radius:6px}
+.mini button {height:24px; font-size:12px; padding:0 10px; border-radius:4px}
+.values {display:grid; grid-template-columns:repeat(3,1fr); gap:6px; padding:var(--rh) 0}
+#tcp {padding-bottom:0; row-gap:var(--rh)}
+.values span,.jaw span {display:block; color:var(--soft); font-size:12px; margin-bottom:2px}
+.values output,.jaw output {font-size:clamp(15px,1.21vw,21px); font-weight:500; letter-spacing:-.4px}
+small {font-weight:400; font-size:12px; color:var(--faint)}
+.jaw {grid-template-columns:1fr 1fr 1fr}
+#coordinate {display:flex; gap:7px; align-items:center; padding:var(--rh) 0; font-size:12px; color:var(--soft)}
+#coordinate code {font-size:12px; color:var(--text)}
+#receipt {display:grid; grid-template-rows:auto minmax(0,1fr)}
+#last {display:flex; flex-direction:column; align-items:stretch; gap:clamp(3px,.6vh,10px);
+  padding:var(--rh) var(--side); font-size:13px; overflow:auto; overflow-wrap:anywhere}
+#receiptHeading {flex:none}
+#lastCommand {font-size:15px; white-space:pre; overflow:hidden; text-overflow:ellipsis; color:var(--accent)}
+#lastStatus {color:var(--soft); font-size:11px; font-weight:600; flex:none}
+#detail {color:var(--soft)}
+#detail.warning {color:var(--red)}
+#last .metric {display:flex; gap:7px; font-size:12px}
+.metric span {flex:none; color:var(--soft)}
+.metric output {white-space:pre-wrap; font-size:12px}
+#empty {display:flex; align-items:center; gap:10px; color:var(--soft); margin:auto 0}
+#empty svg {width:22px; height:22px; color:var(--faint)}
+footer {padding:var(--gap) 14px}
+.console {display:grid; grid-template-columns:auto 1fr; gap:14px; align-items:center; min-height:56px}
+#modes button {height:36px; padding:0 14px; font-size:14px}
+#modes button[aria-pressed=true] {color:var(--accent); background:#37271f; border-color:#935935}
+#editor {display:flex; gap:9px; align-items:center}
+.field {flex:1; display:flex; height:44px; align-items:center; gap:10px; padding:0 13px;
+  border:1px solid var(--border); border-radius:7px; background:var(--bg)}
+.field:focus-within {border-color:var(--accent); box-shadow:0 0 0 2px #ff935519}
+.field button {font-size:12px; margin-right:-7px}
+.field button svg {width:14px; height:14px}
+.field>svg {color:var(--accent); width:20px; height:20px}
+#command {font:16px var(--mono); outline:none; border:0; background:none; caret-color:var(--accent); width:100%; padding:8px 0}
+#command::placeholder {color:#9098a4; font-size:14px}
+#send,.primary {background:var(--accent); color:#1e140e; border-color:transparent; font-weight:650; padding:0 22px}
+#send {height:44px; font-size:15px}
+#send:enabled:hover,.primary:enabled:hover {background:#ffa671; border-color:transparent}
+.controls {display:flex; justify-content:space-between; align-items:center; gap:12px; margin-top:5px; font-size:12px; color:var(--soft)}
+.legend {display:flex; gap:clamp(7px,1vw,20px); align-items:center}
+.legend b {font:600 13px var(--mono); color:var(--text); margin-right:3px}
+.axes {gap:12px; white-space:nowrap}
+.axes b {color:var(--accent); font:600 13px var(--mono)}
+#sequence {accent-color:var(--accent); height:14px; width:14px; margin:0}
+label {cursor:pointer; display:flex; align-items:center; gap:7px}
+#guide { color:var(--text)}
+#jog {display:grid; grid-template-columns:1fr 1fr .44fr auto; gap:12px}
+.pad,.steps {display:grid; gap:4px; grid-template-columns:repeat(3,1fr)}
+.pad.grip {grid-template-columns:1fr}
+.pad button,.steps button {font-size:12px; padding:0 6px; height:26px; gap:5px; color:var(--soft); border-radius:5px}
+.pad b,.steps b {color:white; font:600 13px var(--mono)}
+.pad .pressed,.steps [aria-pressed=true] {background:#3a2a21; border-color:#a76139; color:var(--accent)}
+.steps {grid-template-columns:repeat(3,1fr)}
+.steps button {display:grid; height:56px; gap:0; line-height:15px; align-content:center; padding:0 9px}
+dialog {background:var(--panel); color:var(--text); padding:0; border:1px solid var(--border); border-radius:12px;
+  width:min(720px,90vw); max-height:86vh; overflow:auto; box-shadow:0 20px 80px #0008}
+dialog::backdrop {background:#050607b8}
+dialog .title {background:var(--panel); position:sticky; top:0; padding:0 20px; height:48px; z-index:1}
+dialog article {padding:16px 20px 20px; line-height:1.5; overflow-wrap:anywhere}
+dialog p {margin:6px 0 14px}
+dialog h3 {margin:14px 0 6px; font-size:14px}
+dialog pre {padding:12px; margin:8px 0; background:var(--inset); border-radius:6px;
+  color:var(--soft); font:13px/1.55 var(--mono); white-space:pre-wrap}
+dialog img {display:block; width:100%; max-height:62vh; object-fit:contain; background:black}
+dialog .buttons {display:flex; gap:8px; justify-content:end}
+dialog table {width:100%; border-collapse:collapse}
+dialog th,dialog td {text-align:left; font-weight:400; padding:6px 0; border-bottom:1px solid var(--line)}
+dialog th {white-space:nowrap; color:var(--accent); font:13px var(--mono); padding-right:16px}
+dialog section {padding:9px 0; border-top:1px solid var(--line)}
+dialog section:first-child {padding-top:0; border:none}
+dialog section code {font-size:15px; white-space:pre-wrap}
+dialog section p {color:var(--soft); font-size:13px; margin:4px 0}
+@media (min-aspect-ratio:17/10) {
+  main {grid-template-columns:minmax(0,1fr) clamp(346px,30vw,550px)}
+}
+@media (max-height:790px) {
+  :root {--gap:8px; --pad:12px}
+  aside {--rh:6px}
+  #coordinate {padding:5px 0}
+  .title {height:36px}
+  .values span {margin:0}
+  .console {min-height:48px}
+  .pad button {height:22px}
+  .steps button {height:48px}
+  footer {padding:7px 10px}
+  .controls {margin-top:2px}
+  .caption {height:28px}
+}
+@media (max-height:680px) {
+  :root {--gap:6px}
+  header {height:42px}
+  #taskBar {height:32px}
+  aside {--rh:4px}
+  .title {height:31px}
+  .values output {font-size:14px}
+  .values span,.values small {font-size:11px}
+  #last {gap:3px}
+  #coordinate {padding:3px 0}
+  #jog {gap:7px}
+  .console {min-height:44px}
+  .pad button {height:20px}
+  .steps button {height:44px; line-height:14px}
+  .field,#send {height:39px}
+  footer {padding:5px 10px}
+  .controls {margin:0}
+  .caption {height:24px}
+}
+@media (max-width:1200px) {
+  .axes {gap:8px}
+  .legend {gap:8px}
+  .controls,.clock {font-size:12px; gap:8px}
+  .secondary,.brand span {display:none}
+  .session button {padding:0 9px}
+  .console,#jog {gap:6px}
+  #modes button {padding:0 9px}
+  .pad button,.steps button {font-size:11px; padding:0 3px}
+}
+@media (max-width:970px) {
+  :root {--pad:7px}
+  .clock,.session svg,.legend,.caption .meta,.extra {display:none}
+  main {grid-template-columns:minmax(0,1fr) 296px}
+  #jog {grid-template-columns:1fr 1fr .36fr auto}
+  .pad button span {display:none}
+  .steps button {font-size:10px}
+  #modes button {padding:0 6px}
+}
+</style>
+</head>
+<body>
+<svg aria-hidden="true" style="display:none" viewBox="0 0 24 24">
+  <symbol id="expand" viewBox="0 0 24 24"><path d="M4 10V4h6M14 4h6v6m0 4v6h-6M4 14v6h6"/></symbol>
+  <symbol id="swap" viewBox="0 0 24 24"><path d="M4 7h16l-4-4M20 17H4l4 4"/></symbol>
+  <symbol id="next" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+  <symbol id="list" viewBox="0 0 24 24"><path d="M4 6h.1M9 6h11M4 12h.1M9 12h11M4 18h.1M9 18h11"/></symbol>
+  <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+  <symbol id="historyIcon" viewBox="0 0 24 24"><path d="M3 4v6h6M3 10a9 9 0 1 1 2 8M12 7v6l3 2"/></symbol>
+</svg>
+<div id="app">
+  <header class="spread">
+    <div class="row">
+      <div class="brand row">
+        <svg aria-hidden="true" viewBox="0 0 38 36"><path d="M7 2h8L9 34H1zm16 0h8l-3 12h8l-2 8h-8l-2 12h-8l2-12h-6l2-8h6z"/></svg>
+        HUA <span>Console</span>
+      </div>
+      <i class="divider"></i>
+      <span id="controller">AgiBot A3</span>
+      <span id="status" role="status">LOADING</span>
+    </div>
+    <div class="clock row">
+      <span><span id="frameLabel">Frame</span> <output id="frame">—</output></span>
+      <span>Sim <output id="time">—</output></span>
+    </div>
+    <div class="session row">
+      <button id="stop" title="Pause and cancel remaining steps (Esc)" disabled><b></b> Stop</button>
+      <button id="resume" disabled><svg viewBox="0 0 24 24"><path d="M6 4v16l13-8z"/></svg>Resume</button>
+      <button id="reset" disabled><svg><use href="#historyIcon"/></svg>Reset</button>
+      <button id="end" disabled>End session</button>
+    </div>
+  </header>
+  <button id="taskBar"><span class="eyebrow">Task</span><span class="ellipsis" id="task">Waiting for session…</span><svg><use href="#next"/></svg></button>
+  <main>
+    <div id="views"></div>
+    <aside>
+      <div class="pane">
+        <div class="title spread">
+          <h2 id="readingsTitle">Body readings</h2>
+          <button class="ghost" id="pose">Details <svg><use href="#next"/></svg></button>
+        </div>
+        <div id="bodyReadings">
+          <div id="readout">
+            <div class="spread">
+              <span class="eyebrow" id="tcpLabel">Measured left TCP</span>
+              <div class="segment mini" id="hands" role="group" aria-label="Hand to inspect and jog" hidden>
+                <button data-hand="L" aria-pressed="true">Left</button>
+                <button data-hand="R" aria-pressed="false" disabled>Right</button>
+              </div>
+            </div>
+            <div class="values" id="tcp">
+              <div><span>X <small>cm</small></span><output id="x">—</output></div>
+              <div><span>Y <small>cm</small></span><output id="y">—</output></div>
+              <div><span>Z <small>cm</small></span><output id="z">—</output></div>
+              <div><span>Roll <small>°</small></span><output id="roll">—</output></div>
+              <div><span>Pitch <small>°</small></span><output id="pitch">—</output></div>
+              <div><span>Yaw <small>°</small></span><output id="yaw">—</output></div>
+            </div>
+          </div>
+          <div class="values jaw">
+            <div><span>Jaw target</span><output id="grip">—</output></div>
+            <div><span>Width <small>mm</small></span><output id="width">—</output></div>
+            <div><span>Squat <small>cm</small></span><output id="squat">—</output></div>
+          </div>
+          <div class="values">
+            <div><span>Base X <small>cm</small></span><output id="baseX">—</output></div>
+            <div><span>Base Y <small>cm</small></span><output id="baseY">—</output></div>
+            <div><span>Heading <small>°</small></span><output id="heading">—</output></div>
+          </div>
+          <div id="coordinate">Wrist frame <code id="coordinateFrame">—</code></div>
+        </div>
+      </div>
+      <div id="receipt" class="pane">
+        <div class="title spread">
+          <h2>Last action</h2>
+          <button class="ghost" id="history"><svg><use href="#historyIcon"/></svg>History <span id="count"></span></button>
+        </div>
+        <div id="last">
+          <div class="spread" id="receiptHeading" hidden><code id="lastCommand"></code><span id="lastStatus"></span></div>
+          <div id="empty"><svg><use href="#historyIcon"/></svg>Waiting for the first command</div>
+          <div class="metric" hidden><span>Measured Δ</span><output id="delta"></output></div>
+          <div class="metric" hidden><span>Error</span><output id="error"></output></div>
+          <div id="detail" role="status"></div>
+        </div>
+      </div>
+    </aside>
+  </main>
+  <footer class="pane">
+    <div class="console">
+      <div class="segment" id="modes" aria-label="Input mode">
+        <button data-mode="command" aria-pressed="true">Command</button>
+        <button data-mode="jog" aria-pressed="false">Jog</button>
+      </div>
+      <div id="editor">
+        <div class="field">
+          <svg><use href="#next"/></svg>
+          <input id="command" autofocus placeholder="Type a command" aria-label="Command" autocomplete="off" autocapitalize="off" spellcheck="false" autocorrect="off">
+          <button id="recall" class="ghost" disabled><svg viewBox="0 0 24 24"><path d="M12 20V4m-7 7 7-7 7 7"/></svg>Recall last</button>
+        </div>
+        <button id="send" disabled>Send <svg viewBox="0 0 24 24"><path d="M20 5v10H4m5-5-5 5 5 5"/></svg></button>
+      </div>
+      <div id="jog" hidden>
+        <div class="pad" aria-label="Base"></div><div class="pad" aria-label="Hand"></div><div class="pad grip" aria-label="Gripper"></div>
+        <div class="steps" aria-label="Translation and rotation step"></div>
+      </div>
+    </div>
+    <div class="controls">
+      <div class="row axes"><span><b>+X</b> forward</span><span><b>+Y</b> left</span><span><b>+Z</b> up</span><span>cm / deg</span></div>
+      <div class="legend" id="legend">
+        <span><b>F</b> Forward</span><span><b>A</b> Adjust</span><span><b>T</b> Turn</span><span><b>S</b> Squat</span>
+        <span><b>L</b><b id="rightHint" hidden>/ R</b> TCP</span><span><b>LC</b> Close</span><span><b>LO</b> Open</span><span class="secondary"><b>END</b> Finish</span>
+      </div>
+      <div id="jogLegend" hidden>Base · <span id="whichHand"></span> · One step per press</div>
+      <span id="singleCommand" hidden>One command at a time</span>
+      <label id="sequenceLabel"><input type="checkbox" id="sequence">Allow <b class="mono">|</b> sequence</label>
+      <button class="ghost" id="guide"><svg><use href="#list"/></svg>Guide</button>
+    </div>
+  </footer>
+</div>
+<dialog id="modal" aria-labelledby="modalHeading">
+  <div class="title spread"><h2 id="modalHeading"></h2><button class="ghost" id="closeDialog" aria-label="Close"><svg><use href="#close"/></svg></button></div>
+  <article id="contents"></article>
+</dialog>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const all = selector => [...document.querySelectorAll(selector)];
+const field = $('command'), modal = $('modal'), contents = $('contents');
+const text = (id, value) => {
+  const str = String(value ?? '—');
+  if ($(id).textContent !== str) $(id).textContent = str;
+};
+const make = (tag, parent, label) => {
+  const el = document.createElement(tag);
+  if (label != null) el.textContent = label;
+  parent.append(el);
+  return el;
+};
+const fmt = (n, d=2) => Number.isFinite(n) ? n.toFixed(d).replace(/^-0\.0+$/,v=>v.slice(1)) : '—';
+const seconds = ms => Number.isFinite(ms) ? fmt(ms/1000,2) + ' s' : '—';
+const frameNumber = n => n ? String(n).padStart(3,'0') : '—';
+const ready = s => ['READY','REJECTED','PARTIAL'].includes(s?.status);
+const select = (key, value) => all(`[data-${key}]`).forEach(btn =>
+  btn.setAttribute('aria-pressed', String(btn.dataset[key] === String(value))));
+let state, online = false, pending = false, closed = false, notice = '';
+let mode = 'command', hand = 'L', step = 2, composing = false, previous = '';
+let mainCamera = 0, shown, decoding = false, cameraError = false;
+const inputFocus = () => {
+  if (mode === 'command' && !modal.open && !closed) field.focus({preventScroll:true});
+};
+
+const cameras = ['Head','Left wrist','Side'].map((name, i) => {
+  const btn = make('button', $('views'));
+  btn.dataset.camera = i;
+  btn.className = 'camera';
+  btn.innerHTML = `<span class="caption spread">
+    <span class="row"><span class="mono index">0${i+1}</span>${name}</span>
+    <span class="row meta"><span>RGB</span><svg><use href="#swap"/></svg></span>
+  </span><span class="wait">Waiting for RGB</span><img alt="${name} RGB">`;
+  btn.onclick = () => {
+    if (i === mainCamera) return inspectCamera(i, name);
+    mainCamera = i;
+    arrange();
+    inputFocus();
+  };
+  return btn;
+});
+function arrange() {
+  cameras.forEach((btn,i) => {
+    const main = i === mainCamera;
+    btn.classList.toggle('main', main);
+    btn.querySelector('use').setAttribute('href',main ? '#expand' : '#swap');
+    btn.title = main ? 'Inspect image and calibration' : 'Set as main camera';
+    const when = shown ? seconds(shown.frame_ms) : '';
+    btn.querySelector('.meta span').textContent = main ? `RGB   ${when}` : 'RGB';
+  });
+}
+arrange();
+const currentFrame = s => shown?.session === s?.session && shown?.frame_id === s?.frame_id && !!s?.frame_id;
+async function showFrame(s) {
+  if (currentFrame(s)) {shown = s; return}
+  if (!s.frame_id || decoding) return;
+  decoding = true;
+  try {
+    const images = await Promise.all(cameras.map(async (btn,i) => {
+      const img = new Image();
+      img.alt = btn.querySelector('img').alt;
+      img.src = `rgb/${i}?${s.frame_id}`;
+      await img.decode();
+      return img;
+    }));
+    // Present a complete RGB triplet. Older previews can never replace a new snapshot.
+    if (state.session !== s.session || (state.frame_id !== s.frame_id && state.status !== 'EXECUTING')) return;
+    cameras.forEach((btn,i) => {
+      btn.querySelector('img').replaceWith(images[i]);
+      btn.querySelector('.wait').hidden = true;
+    });
+    shown = s;
+    cameraError = false;
+    arrange();
+  } catch {
+    // A preview may expire between the heartbeat and an image request.
+    cameraError = state.frame_id === s.frame_id && state.status !== 'EXECUTING';
+  } finally {
+    decoding = false;
+    render();
+  }
+}
+
+function readings() {
+  const r = state?.readings, wrist = hand === 'L' ? r?.left : r?.right;
+  const group = (ids,values,d) => ids.forEach((id,i) => text(id,fmt(values?.[i],d)));
+  group(['x','y','z'], wrist?.xyz);
+  group(['roll','pitch','yaw'], wrist?.rpy,1);
+  group(['baseX','baseY','heading'], r?.base);
+  text('grip', ['Open','Closed'][wrist?.grip] || '—');
+  text('width', fmt(wrist?.width_mm,1));
+  text('squat', fmt(r?.squat_cm,2));
+  text('coordinateFrame',r?.frame ?? state?.capabilities?.frame);
+  text('whichHand', hand === 'L' ? 'Left hand' : 'Right hand');
+  const moving = state?.status === 'EXECUTING' || !currentFrame(state);
+  text('readingsTitle', moving && r ? 'Last snapshot' : 'Body readings');
+}
+function receipt() {
+  const rows = state?.history || [], last = rows.at(-1);
+  const progress = last?.total > 1 ? `${last.step} / ${last.total} · ` : '';
+  text('count',rows.length || '');
+  $('receiptHeading').hidden = !last && !state?.active;
+  text('lastCommand',state?.active || last?.text);
+  text('lastStatus',progress + (last?.status || ''));
+  for (const key of ['delta','error']) {
+    $(key).parentElement.hidden = !last?.[key];
+    text(key,last?.[key]);
+  }
+  const msg = !online && !closed ? 'Disconnected · waiting for the server' :
+    cameraError ? 'RGB unavailable · retrying' :
+    closed ? 'Session ended' : notice || state?.detail || last?.detail || '';
+  $('empty').hidden = !!(last || state?.active || msg);
+  $('detail').classList.toggle('warning',!!notice || !online || cameraError ||
+    ['ERROR','REJECTED','PARTIAL'].includes(state?.status));
+  text('detail',msg);
+}
+function canAct() {
+  return online && !closed && !pending && ready(state) && currentFrame(state) && !modal.open;
+}
+function render() {
+  const s = state, cap = s?.capabilities || {};
+  const status = closed ? 'CLOSED' : !online ? 'OFFLINE' :
+    ready(s) && (!currentFrame(s) || pending) ? 'SYNCING' : s.status;
+  $('status').dataset.state = status;
+  text('status',status);
+  text('controller','AgiBot A3 / HUA-5P / SONIC');
+  text('task',s?.task || 'Waiting for session…');
+  text('frame',frameNumber(shown?.frame_id));
+  text('time',seconds(s?.ms));
+  text('frameLabel',s?.status === 'EXECUTING' ? 'Preview' : 'Frame');
+  const enabled = online && !closed && !pending && !!s?.session;
+  $('stop').disabled = !s?.session || closed || !(ready(s) || s.status === 'EXECUTING');
+  $('resume').disabled = !enabled || s.status !== 'PAUSED';
+  $('reset').disabled = $('end').disabled = !enabled || ['LOADING','EXECUTING'].includes(s.status);
+  $('send').disabled = !canAct() || composing || !field.value.trim();
+  $('recall').disabled = !previous || composing || closed;
+  $('pose').disabled = !s?.observation || !s?.readings;
+  $('guide').disabled = !s?.capabilities;
+  $('sequence').disabled = cap.sequences === false;
+  if ($('sequence').disabled) $('sequence').checked = false;
+  $('singleCommand').hidden = mode !== 'command' || !$('sequence').disabled;
+  $('sequenceLabel').hidden = mode !== 'command' || $('sequence').disabled;
+  $('hands').hidden = $('rightHint').hidden = !cap.right_wrist;
+  text('tcpLabel',cap.right_wrist ? 'Measured TCP' : 'Measured left TCP');
+  document.querySelector('[data-hand=R]').disabled = !cap.right_wrist;
+  all('[data-key]').forEach(btn => btn.disabled = !canAct() ||
+    ('cv'.includes(btn.dataset.key) && !(hand === 'L' ? cap.left_grip : cap.right_grip)));
+  readings();
+  receipt();
+}
+
+const client = crypto.randomUUID();
+let pollTimer, polling = false, refresh = false, generation = 0;
+async function poll() {
+  clearTimeout(pollTimer);
+  if (polling) {refresh = true; return}
+  if (closed) return;
+  polling = true;
+  const ticket = generation;
+  try {
+    const res = await fetch('state',{headers:{'X-HUA-Client':client},cache:'no-store',signal:AbortSignal.timeout(4500)});
+    if (!res.ok) throw new Error();
+    const next = await res.json();
+    if (ticket !== generation) return;
+    if (state?.session !== next.session) {
+      if (state) {
+        field.value = '';
+        $('sequence').checked = false;
+        setMode('command');
+        notice = '';
+        shown = null;
+        cameraError = false;
+        cameras.forEach(btn => {
+          btn.querySelector('img').removeAttribute('src');
+          btn.querySelector('.wait').hidden = false;
+        });
+        closeDialog();
+      }
+      previous = next.history?.filter(row => row.source === 'command').at(-1)?.text || '';
+      hand = 'L';
+      select('hand',hand);
+    }
+    state = next;
+    if (currentFrame(next) && next.status !== 'EXECUTING') shown = next;
+    if (pending === 'refresh') pending = false;
+    online = true;
+    closed = state.status === 'CLOSED';
+    showFrame(next);
+  } catch {
+    if (ticket === generation) online = false;
+  } finally {
+    polling = false;
+    render();
+    if (!closed) pollTimer = setTimeout(poll,refresh ? 0 : 150);
+    refresh = false;
+  }
+}
+async function post(path, payload={}) {
+  const ticket = ++generation;
+  pending = true;
+  notice = '';
+  render();
+  try {
+    const response = await fetch(path,{
+      method:'POST', headers:{'Content-Type':'application/json','X-HUA':'skydive','X-HUA-Client':client},
+      body:JSON.stringify({session:state.session,...payload}), signal:AbortSignal.timeout(12000)
+    });
+    const result = await response.json();
+    if (ticket !== generation) return;
+    if (!response.ok || !result.ok) notice = result.detail || 'Request declined';
+    else if (path === 'control/end') closed = true;
+  } catch {
+    if (ticket === generation) {
+      online = false;
+      notice = 'No acknowledgement. Check history before sending again.';
+    }
+  } finally {
+    if (ticket === generation) {
+      generation++;
+      // Stay locked until the next fresh state following this acknowledgement.
+      pending = closed ? false : 'refresh';
+      if (!closed) poll();
+      render();
+    }
+  }
+}
+function send(text, source, extra={}) {
+  if (!canAct()) return;
+  if (source === 'command') {
+    if (!text.trim() || composing) return;
+    if (/[\r\n]/.test(text) || (text.includes('|') && !$('sequence').checked)) {
+      notice = $('sequence').disabled ? 'Send one command at a time. Sequences are disabled.' :
+        'Use a single line. Enable sequences to send multiple steps with |.';
+      receipt();
+      return;
+    }
+    previous = text;
+    field.value = '';
+  }
+  post('command',{id:crypto.randomUUID(),state_version:state.state_version,text,source,...extra});
+  inputFocus();
+}
+function setMode(next) {
+  mode = next;
+  const jogging = mode === 'jog';
+  $('jog').hidden = $('jogLegend').hidden = !jogging;
+  $('editor').hidden = $('legend').hidden = jogging;
+  render();
+  select('mode',mode);
+  if (jogging) field.blur();
+  inputFocus();
+}
+all('[data-mode]').forEach(btn => btn.onclick = () => setMode(btn.dataset.mode));
+all('[data-hand]').forEach(btn => btn.onclick = () => {
+  hand = btn.dataset.hand;
+  select('hand',hand);
+  render();
+  inputFocus();
+});
+$('sequence').onchange = () => {notice = ''; receipt(); inputFocus()};
+$('recall').onclick = () => {
+  field.value = previous;
+  inputFocus();
+  field.setSelectionRange(previous.length,previous.length);
+  render();
+};
+$('send').onclick = () => send(field.value,'command');
+field.addEventListener('compositionstart',() => {composing = true; render()});
+field.addEventListener('compositionend',() => {composing = false; render()});
+field.oninput = () => {notice = ''; render()};
+field.onpaste = event => {
+  if (/[\r\n\u2028\u2029]/.test(event.clipboardData?.getData('text/plain') || '')) {
+    event.preventDefault();
+    notice = 'Paste a single line. Nothing was sent.';
+    receipt();
+  }
+};
+const steps = [[0.5,1],[2,5],[8,15]];
+function setStep(n) {step = n; select('step',step)}
+steps.forEach(([cm,deg],i) => {
+  const btn = make('button',document.querySelector('.steps'));
+  btn.dataset.step = i+1;
+  btn.innerHTML = `<b>${i+1}</b><span>${cm} cm</span><span>${deg}°</span>`;
+  btn.onclick = () => setStep(i+1);
+});
+setStep(step);
+const keys = [
+  {q:'Turn L',w:'Forward',e:'Turn R',a:'Left',s:'Back',d:'Right'},
+  {u:'Up',i:'Forward',o:'Down',j:'Left',k:'Back',l:'Right'},
+  {c:'Close',v:'Open'}
+];
+const hotkeys = new Map();
+all('.pad').forEach((pad,i) => Object.entries(keys[i]).forEach(([key,label]) => {
+  const btn = make('button',pad);
+  btn.dataset.key = key;
+  btn.title = `${pad.getAttribute('aria-label')} · ${label}`;
+  btn.innerHTML = `<b>${key.toUpperCase()}</b><span>${label}</span>`;
+  const jog = source => {
+    if (mode !== 'jog' || btn.disabled || !document.hasFocus() || document.hidden) return;
+    btn.classList.add('pressed');
+    setTimeout(() => btn.classList.remove('pressed'),150);
+    send(key,source,{key,step,hand});
+  };
+  btn.onclick = () => jog('button');
+  hotkeys.set(key,() => jog('jog'));
+}));
+document.addEventListener('keydown',e => {
+  if (e.isComposing || composing || e.keyCode === 229) return;
+  if (e.repeat) {
+    if (e.key === 'Enter' || (e.key === ' ' && e.target.tagName === 'BUTTON')) e.preventDefault();
+    return;
+  }
+  if (e.key === 'Escape' && (!modal.open || state?.status === 'EXECUTING')) {
+    e.preventDefault();
+    $('stop').click();
+    return;
+  }
+  if (modal.open || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
+  if (mode === 'command' && e.target === field) {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      send(field.value,'command');
+    } else if (e.key === 'ArrowUp' && previous) {
+      e.preventDefault();
+      $('recall').click();
+    }
+  } else if (mode === 'jog' && document.hasFocus() && !document.hidden) {
+    const key = e.key.toLowerCase();
+    if (hotkeys.has(key)) {e.preventDefault(); hotkeys.get(key)()}
+    else if (/^[123]$/.test(key)) {e.preventDefault(); setStep(+key)}
+  }
+});
+function openDialog(heading) {
+  contents.replaceChildren();
+  text('modalHeading',heading);
+  modal.showModal();
+  modal.scrollTop = 0;
+}
+function closeDialog() {
+  modal.close();
+  render();
+  inputFocus();
+}
+$('closeDialog').onclick = closeDialog;
+modal.oncancel = e => {e.preventDefault(); closeDialog()};
+$('taskBar').onclick = () => {
+  openDialog('Task');
+  make('p',contents,state?.task ?? 'Waiting for session…');
+};
+function confirmControl(name) {
+  const current = state.session, reset = name === 'reset';
+  const label = reset ? 'Reset session' : 'End session';
+  openDialog(label + '?');
+  make('p',contents,reset ?
+    'Save this run and start a new session from the initial pose. This clears the command line and visible history.' :
+    'Save this run and close the console server. To declare the task complete, use the END command instead.');
+  const row = make('div',contents);
+  row.className = 'buttons';
+  const cancel = make('button',row,'Cancel'), confirm = make('button',row,label);
+  cancel.onclick = closeDialog;
+  confirm.className = 'primary';
+  confirm.id = 'confirmAction';
+  confirm.onclick = () => {
+    closeDialog();
+    if (current === state.session && !$(name).disabled) post('control/'+name);
+  };
+  cancel.focus();
+}
+for (const name of ['stop','resume','reset','end']) {
+  $(name).onclick = () => {
+    if (name === 'reset' || name === 'end') return confirmControl(name);
+    post('control/'+name);
+    inputFocus();
+  };
+}
+function inspectCamera(i,name) {
+  if (!shown) return;
+  openDialog(`${name} RGB · frame ${frameNumber(shown.frame_id)} · ${seconds(shown.frame_ms)}`);
+  const img = cameras[i].querySelector('img');
+  contents.append(img.cloneNode());
+  const cal = shown.observation?.cameras?.[i];
+  if (!cal || shown.status === 'EXECUTING') {
+    make('p',contents,'Calibration is available with the next body snapshot.');
+    return;
+  }
+  make('h3',contents,`${img.naturalWidth} × ${img.naturalHeight} px · intrinsics K`);
+  const matrix = rows => rows.map(row => row.map(x => fmt(x,6).padStart(12)).join(' ')).join('\n');
+  make('pre',contents,matrix(cal.K));
+  make('h3',contents,`Camera to ${shown.readings.frame} · translation in m`);
+  make('pre',contents,matrix(cal.T_base_at_obs_camera));
+}
+function table(rows) {
+  const target = make('table',contents);
+  for (const [key,value] of rows) {
+    const tr = make('tr',target);
+    make('th',tr,key);
+    make('td',tr,value);
+  }
+}
+$('guide').onclick = () => {
+  const cap = state?.capabilities;
+  if (!cap) return;
+
+  openDialog('Command guide');
+  make('p',contents,'Press Return to send one line. Use ↑ to edit the previous command. Wait for the next snapshot before moving again.');
+  table([
+    ['F distance',`Walk forward up to ${cap.forward_cm} cm.`],
+    ['A x y',`Adjust forward and left by up to ${cap.adjust_cm} cm total. Negative values move back or right.`],
+    ['T yaw',`Turn by up to ±${cap.turn_deg}°. Positive turns left.`],
+    ['S depth',`Set absolute squat depth, 0–${cap.squat_cm} cm. S0 returns to standing.`],
+    ['L x y z [r p y] [C/O]','Move the left TCP by X, Y, Z in cm. Optional roll, pitch and yaw rotate about the fixed axes in degrees. ' +
+      'C or O changes the jaw in the same action.'],
+    ['LC / LO','Hold the left wrist and close or open the jaw.'],
+    ...(cap.right_wrist ? [['R x y z [r p y]','Move the right TCP. Right jaw control is unavailable.']] : []),
+    ['END','Declare the task complete.'],
+    ['ABORT reason','Abandon the task and record a reason.']
+  ]);
+  make('h3',contents,'Coordinates');
+  make('p',contents,'+X forward, +Y left, +Z up. Walking uses horizontal heading. ' +
+    'Wrist deltas start at the measured TCP in the ground frame below the last reference pelvis and use its heading.');
+  make('h3',contents,'Jog · one step per press');
+  table([
+    ['W / S · A / D · Q / E','Base forward / back, left / right, turn left / right.'],
+    ['I / K · J / L · U / O','Selected TCP forward / back, left / right, up / down.'],
+    ['C / V',cap.right_wrist ? 'Select the left hand to close or open its jaw.' : 'Close / open the left jaw.'],
+    ['1 · 2 · 3','Select 0.5 cm / 1°, 2 cm / 5° or 8 cm / 15°.']
+  ]);
+  make('h3',contents,'Check each move');
+  make('p',contents,'If a move ends with PARTIAL, check the measured change and error before continuing. ' +
+    'To check the approach before gripping, move the left wrist, inspect the result, then send LC or LO.');
+  make('h3',contents,'Stop and resume');
+  make('p',contents,(cap.sequences === false ? 'Sequences are disabled. ' :
+    'Enable sequences to join commands with |. The console checks all commands against the interface limits before moving. Each step uses a fresh observation. ') +
+    'Stop or Esc pauses after the active action and cancels any remaining steps. Resume waits for new input. ' +
+    'An active HUA-5P action includes its jaw change.');
+};
+$('pose').onclick = () => {
+  const obs = state?.observation, r = state?.readings;
+  if (!obs || !r) return;
+  openDialog(`Body snapshot · version ${state.state_version}`);
+  make('p',contents,'Measured base position and heading are relative to the starting pose. Jaw width is measured independently of the commanded state. Click the main image for camera calibration.');
+  table([
+    ['Wrist frame',r.frame],
+    ['Squat target',`${fmt(r.target_squat_cm)} cm`],
+    ['Squat measured',`${fmt(r.squat_cm)} cm`],
+    ['Left jaw',`Target ${r.left.grip ? 'closed' : 'open'} · ${fmt(r.left.width_mm,2)} mm measured`]
+  ]);
+  if (obs.reference && obs.measured) {
+    make('h3',contents,'HUA-5P Tracking');
+    make('p',contents,'Each pose lists X, Y, Z in cm followed by roll, pitch, yaw in degrees. Position error is the distance between reference and measured points.');
+    const pose = v => v.map((n,i) => fmt(i < 3 ? 100*n : n,2).padStart(8)).join(' ');
+    for (const part of ['pelvis','left_wrist','right_wrist','left_ankle','right_ankle']) {
+      const ref = obs.reference[part], measured = obs.measured[part];
+      const error = Math.hypot(...ref.slice(0,3).map((n,i) => n-measured[i]));
+      make('h3',contents,`${part.replace('_',' ')} · ${fmt(1000*error,1)} mm`);
+      make('pre',contents,`Reference  ${pose(ref)}\nMeasured   ${pose(measured)}`);
+    }
+  }
+  if (state.action) {
+    make('h3',contents,'Controller command');
+    make('pre',contents,JSON.stringify(state.action,null,2));
+  }
+  if (obs.previous?.length) {
+    make('h3',contents,'Controller feedback');
+    make('pre',contents,JSON.stringify(obs.previous,null,2));
+  }
+};
+$('history').onclick = () => {
+  openDialog('Action history · most recent first');
+  const rows = state?.history || [];
+  if (!rows.length) make('p',contents,'No commands in this session yet.');
+  for (const row of [...rows].reverse()) {
+    const item = make('section',contents);
+    const stepInfo = row.total > 1 ? ` · Step ${row.step}/${row.total}` : '';
+    make('p',item,`${seconds(row.ms)} · ${row.source} · ${row.status}${stepInfo}`);
+    make('code',item,row.text);
+    if (row.delta) make('p',item,`Measured Δ ${row.delta}`);
+    if (row.error) make('p',item,`Error ${row.error}`);
+    if (row.detail) make('p',item,row.detail);
+  }
+};
+poll();
+</script>
+</body>
+</html>

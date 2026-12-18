@@ -14,8 +14,8 @@ from threading import Event, Thread
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
+from hua.a3.dialogue import ChatViewer, converse
 from hua.chat import ChatHTTPError
-from hua.g1.dialogue import ChatViewer, converse
 
 
 def reply(kind):
@@ -46,7 +46,7 @@ class DialogueTests(unittest.TestCase):
         self.folder = Path(stack.enter_context(tempfile.TemporaryDirectory())) / "chat"
         camera = Mock()
         camera.LiveCamera.return_value.frame.return_value = b"frame"
-        stack.enter_context(patch.dict(sys.modules, {"hua.g1.live_camera": camera}))
+        stack.enter_context(patch.dict(sys.modules, {"hua.a3.live_camera": camera}))
         self.terminal = stack.enter_context(patch("builtins.print"))
         args = Namespace(viewer=True, viewer_port=0, no_browser=True, viewer_speed=4.0)
         self.v = stack.enter_context(ChatViewer(args))

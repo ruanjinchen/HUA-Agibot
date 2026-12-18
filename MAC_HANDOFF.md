@@ -1,68 +1,35 @@
-# Run HUA on Apple Silicon
+# Mac 上运行 AgiBot A3
 
-Use the same G1 kitchen, Stable-1000 policy, inverse kinematics and Dex1-1 gripper as the Linux HUA-Motion demo. Start with an archived rollout, then choose a live input method. The offline demo, two-goal replay and keyboard console work without a model account.
+在终端进入项目目录。当前电脑的项目位置为 `~/Desktop/HUA-Agibot`。
 
-## Install and check the simulation
+```sh
+cd ~/Desktop/HUA-Agibot
+unset MUJOCO_GL PYOPENGL_PLATFORM
+source .venv/bin/activate
+python -m hua.a3 check
+```
 
-Use a native arm64 build of Python 3.12. From the root of your checkout, run
+若在另一份源码中首次安装，请先在根目录执行下面三行。
 
 ```sh
 python3.12 -m venv .venv
 source .venv/bin/activate
-python -c 'import platform; print(platform.machine())'
-python -m pip install -e '.[g1]'
-unset MUJOCO_GL PYOPENGL_PLATFORM
-bash tools/check_g1_offline.sh
+python -m pip install -e '.[a3]'
 ```
 
-Check that Python prints `arm64`. MuJoCo uses CGL on the Mac. Leave the Linux EGL settings unset. In each new terminal, activate the environment and unset those variables again.
-
-The check runs the kitchen task S1-A-T5 from seed 1401 and independently replays the saved torques. Look for `PASS` and inspect the new `runs/check-motion.*/verified.json`. Each run gets its own directory. For a browser replay, run `python -m hua.g1 demo --viewer` and press **Start**.
-
-## Choose how to control G1
-
-| Input | Command | First action |
-| --- | --- | --- |
-| Archived two-goal chat | `python -m hua.g1 chat --replay` | Send “Pick up the red can.” Wait for the pause, then send “Now put it on the upper shelf.” |
-| Keyboard and mouse | `python -m hua.g1 skydive` | At **READY**, enter `L 0.5 0 0` to move the left hand forward 0.5 cm. |
-| Console with a second display | `python -m hua.g1 skydive --spectator` | The front follow view opens on display 2. Use `--spectator 1` for the main display. |
-| Local vision model | `bash tools/chat_local.sh` | [Download the model once](docs/g1.md#local-vision-chat-on-apple-silicon), then enter your own task. |
-| Optional online model | [Astra via Codex CLI](docs/g1.md#astra-via-codex-cli) | Set a request cap before starting the session. |
-
-You can also double-click [HUA-Console.command](tools/HUA-Console.command) or [HUA-Dual.command](tools/HUA-Dual.command) after creating the local `.venv`. The second display is read-only. If the native window is unavailable, use the spectator URL printed in the terminal. Keep the terminal open during the session and use **End session** to close it.
-
-The [operator guide](docs/skydive_en.md) covers numerical controls, the English operator instructions, stop and resume, and offline review. For a screen-using agent, start a fresh session with `python -m hua.g1 skydive --operator skydive --no-sequences`. This marks the operator and limits input to one command at a time. The console does not launch an agent. Decide which displays the operator may see before starting.
-
-## HUA-5P on Apple Silicon
-
-The Mac replay below uses the default HUA-5P backend, Anchor 1. Install the Xcode Command Line Tools and read the [setup notes and model terms](docs/anchor.md#setup) before downloading the optional controller. With the same environment active, run
+## 独立实验
 
 ```sh
-python -m pip install -e '.[g1,anchor]'
-python -m hua.g1.anchor setup
-python -m hua.g1 check --controller hua-5p
-bash tools/check_g1_offline.sh hua-5p
+python -m hua.a3 run --codex --limit 3 --viewer --viewer-port 0
 ```
 
-Append `--controller hua-5p` to the demo, chat or console command to switch to a five-point target for the pelvis, wrists and ankles. The native CPU controller uses an architecture-specific cache. For a build failure, check the interpreter architecture, Apple Clang and [the runtime library paths](docs/anchor.md#setup).
+本命令调用已登录的 Codex CLI。每轮会向 GPT-6.2 Sol 发送当前仿真三路相机图片及公开状态。点击「开始」后，最多发起 3 轮在线决策。按「单步」可逐轮检查动作、反馈和拒绝原因。模型思考时仿真时钟暂停。程序会在每次启动时建立新的运行目录和本地浏览器地址。终端关闭后，正在运行的服务可能停止。
 
-HUA-5P also offers [SONIC](docs/sonic.md) through `--backend sonic`. Its CPU adapter has been tested on Linux. The Mac results below cover the default trackers only.
+需要自行输入任务时，使用 `python -m hua.a3 chat --codex --limit 3 --viewer-port 0`。这是另一次在线会话，任务和重置共享该会话额度。
 
-## Reference results
+## 不调用在线模型
 
-Archived decisions on an M1 Pro with native Python 3.12, MuJoCo 3.3.7 and CGL passed the independent kitchen checks on both controllers. These are simulation results. The public demo replays the decisions and recomputes the physics.
-
-| S1-A-T5 | HUA-Motion | HUA-5P (Anchor 1) |
-| --- | ---: | ---: |
-| Decisions / rejected | 25 / 0 | 14 / 0 |
-| Physics steps | 82,500 | 55,800 |
-| Simulated duration | 82.50 s | 55.80 s |
-| Task checks / quality checks | 13/13 and 2/2 | 13/13 and 2/2 |
-
-Use `placement_complete` and `passed` for the physical verdict. The archived trajectory hashes describe the recording machine. CPU differences and the updated Anchor gripper interpolation can change those hashes. See [what the demo reproduces](docs/g1.md#what-the-demo-reproduces) and [Anchor replay](docs/anchor.md#replay-and-verify).
-
-To run offline tests including both controllers after setup, use
-
-```sh
-OPENBLAS_NUM_THREADS=1 HUA_TEST_G1=1 HUA_TEST_ANCHOR=1 python -m unittest discover -s tests -v
-```
+- 双击 `tools/HUA-Console.command` 使用[键盘控制台](docs/skydive.md)。双屏可用 `tools/HUA-Dual.command`。
+- `python -m hua.a3 demo --viewer --viewer-port 0` 打开离线动作测试。
+- `tools/check_a3_offline.sh` 自动检查模型、创建新仿真并独立验证力矩记录。
+- 若出现资源校验失败，检查 `HUA_A3_ASSETS` 和[资源清单](docs/a3.md)。正常使用无需设置环境变量。

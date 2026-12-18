@@ -5,57 +5,63 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "humanoid-use-agent"
 version = "0.4.0"
-description = "Humanoid-Use Agent (HUA) with HUA-Motion and HUA-5P numerical body interfaces and G1 simulation"
+description = "Humanoid-Use Agent (HUA) with AgiBot A3, OmniPicker 3 and SONIC simulation"
 readme = "README.md"
 requires-python = ">=3.10"
 authors = [
     { name = "Ziyu Qiu" },
     { name = "Xintao Yan" },
 ]
-license = "Apache-2.0 AND BSD-3-Clause"
-license-files = ["LICENSE", "NOTICE.md", "g1_description/LICENSE.unitree_ros"]
+license = "Apache-2.0 AND MulanPSL-2.0 AND LicenseRef-OmniPicker-BSD"
+license-files = ["LICENSE", "NOTICE.md", "a3_description/MulanPSL-2.0.txt",
+    "a3_description/NOTICE.sonic_for_a3", "policy/sonic/089_step136000/LICENSE",
+    "omnipicker_3_description/package.xml"]
 dependencies = []
 keywords = ["robotics", "humanoid", "multimodal", "simulation"]
 
 [project.urls]
-Repository = "https://github.com/QiuQiuCave/Humanoid-Use-Agent"
-Documentation = "https://github.com/QiuQiuCave/Humanoid-Use-Agent/tree/main/docs"
+Repository = "https://github.com/ruanjinchen/HUA-Agibot"
+Documentation = "https://github.com/ruanjinchen/HUA-Agibot/tree/main/docs"
 
 [project.optional-dependencies]
 # The 1.15.3 ARM wheel loads a PROPACK binary rejected by macOS 27's dyld.
-anchor = [
+a3 = [
+    "numpy==1.26.4",
+    "mujoco==3.3.7",
+    "onnxruntime==1.29.0",
+    "pillow>=10",
+    "imageio-ffmpeg>=0.5",
     "scipy==1.17.1; sys_platform == 'darwin' and platform_machine == 'arm64' and python_version >= '3.11'",
     "scipy==1.15.3; sys_platform != 'darwin' or platform_machine != 'arm64' or python_version < '3.11'",
 ]
-sonic = [
-    "scipy==1.17.1; sys_platform == 'darwin' and platform_machine == 'arm64' and python_version >= '3.11'",
-    "scipy==1.15.3; sys_platform != 'darwin' or platform_machine != 'arm64' or python_version < '3.11'",
-]
-g1 = ["numpy==1.26.4", "mujoco==3.3.7", "onnxruntime==1.29.0", "pillow>=10", "imageio-ffmpeg>=0.5"]
+sonic = ["humanoid-use-agent[a3]==0.4.0"]
 
 [tool.setuptools]
 packages = [
-    "hua",
-    "hua.profiles",
-    "hua.g1",
-    "hua.g1.anchor",
-    "hua.g1.sonic",
-    "hua.g1.resources.g1_description",
-    "hua.g1.resources.policy.hua_loco.stable1000",
+    "hua", "hua.profiles", "hua.a3", "hua.a3.sonic",
+    "hua.a3.resources.a3_description",
+    "hua.a3.resources.omnipicker_3_description",
+    "hua.a3.resources.policy.sonic",
 ]
 include-package-data = false
 
 [tool.setuptools.package-dir]
-"hua.g1.resources.g1_description" = "g1_description"
-"hua.g1.resources.policy.hua_loco.stable1000" = "policy/hua_loco/stable1000"
+"hua.a3.resources.a3_description" = "a3_description"
+"hua.a3.resources.omnipicker_3_description" = "omnipicker_3_description"
+"hua.a3.resources.policy.sonic" = "policy/sonic"
 
 [tool.setuptools.package-data]
-"hua.g1.anchor" = ["kitchen.json"]
-"hua.g1.resources.g1_description" = ["*.urdf", "LICENSE.unitree_ros", "meshes/*.STL", "meshes/*.stl"]
-"hua.g1.resources.policy.hua_loco.stable1000" = ["actor.onnx", "config.json", "parity.npz"]
 hua = ["viewer.html"]
 "hua.profiles" = ["*.json"]
-"hua.g1" = ["live.html", "skydive.html", "spectator.html", "spectator_mac.swift", "g1m04en.json", "s1_a_t5.json", "kitchen/scene.xml", "kitchen/*.png"]
+"hua.a3" = ["*.html", "spectator_mac.swift", "kitchen/room.xml", "kitchen/*.png"]
+"hua.a3.resources.a3_description" = [
+    "*.urdf", "meshes/visual/*.STL", "meshes/collision_089/*.STL",
+    "MulanPSL-2.0.txt", "NOTICE.sonic_for_a3",
+]
+"hua.a3.resources.omnipicker_3_description" = [
+    "urdf/*.urdf", "meshes/*.STL", "package.xml", "README*.md", "scripts/gripper_control.py",
+]
+"hua.a3.resources.policy.sonic" = ["089_step136000/*.onnx", "089_step136000/LICENSE"]
 
 [tool.ruff]
 line-length = 100

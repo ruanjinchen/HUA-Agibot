@@ -1,5 +1,4 @@
-g1_description/*.urdf -text -diff
-g1_description/meshes/* binary
-policy/hua_loco/stable1000/config.json -text
+*.urdf -text
+*.STL binary
 *.onnx binary
 *.npz binary

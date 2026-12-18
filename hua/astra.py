@@ -1,6 +1,7 @@
-"""One isolated GPT-6.3 Astra decision per public HUA request via Codex CLI."""
+"""One isolated Codex decision per public HUA request via Codex CLI."""
 
 import json
+import os
 import shutil
 import subprocess
 from pathlib import Path
@@ -9,7 +10,8 @@ from tempfile import TemporaryDirectory
 from .agent import Request
 from .chat import ProviderError
 
-MODEL = "gpt-6.3-astra"
+DEFAULT_MODEL = "gpt-6.2-sol"
+EFFORTS = ("low", "medium", "high", "xhigh", "max")
 # Match the research bridge's restricted, ephemeral transport. The scene and
 # previous conversations never enter the subprocess working directory.
 _DISABLED = (
@@ -50,21 +52,37 @@ def _receipt(stdout, raw):
             return start["thread_id"], usage
     except (AttributeError, KeyError, TypeError, ValueError):
         pass
-    raise ProviderError("Astra returned an unexpected CLI event or an incomplete receipt.")
+    raise ProviderError("Codex returned an unexpected CLI event or an incomplete receipt.")
 
 
-class Astra:
-    display_name = "GPT-6.3 Astra · Codex"
-
-    def __init__(self):
+class Codex:
+    def __init__(self, *, model=DEFAULT_MODEL, effort="high", fast=False):
+        if (
+            not isinstance(model, str)
+            or not model
+            or model.startswith("-")
+            or not model.isprintable()
+            or any(c.isspace() for c in model)
+            or effort not in EFFORTS
+            or type(fast) is not bool
+        ):
+            raise ValueError("Invalid Codex model, effort or speed")
+        self.model, self.effort, self.fast = model, effort, fast
+        self.display_name = f"{model} · {effort}" + (" · Fast" if fast else "")
         self.executable = shutil.which("codex")
+        if not self.executable:
+            bundled = Path(
+                "/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex"
+            )
+            if bundled.is_file() and os.access(bundled, os.X_OK):
+                self.executable = str(bundled)
         if not self.executable:
             raise ProviderError("Install Codex CLI, add codex to PATH and run codex login.")
         self._threads = set()
 
     def respond(self, request: Request) -> str:
         if len(request.rgb) != 3:
-            raise ValueError("Astra requires three camera images")
+            raise ValueError("Codex requires three camera images")
         with TemporaryDirectory() as tmp:
             work = Path(tmp)
             schema, output = work / "schema.json", work / "decision.json"
@@ -90,14 +108,16 @@ class Astra:
                 "--color",
                 "never",
                 "--model",
-                MODEL,
+                self.model,
                 "-c",
                 'web_search="disabled"',
                 "-c",
-                'model_reasoning_effort="high"',
+                f'model_reasoning_effort="{self.effort}"',
                 "-c",
                 'approval_policy="never"',
             ]
+            if self.fast:
+                cmd.extend(["-c", 'service_tier="fast"'])
             for feature in _DISABLED:
                 cmd.extend(["--disable", feature])
             for index, rgb in enumerate(request.rgb):
@@ -115,18 +135,22 @@ class Astra:
                     timeout=240,
                 )
             except subprocess.TimeoutExpired:
-                raise ProviderError("Astra timed out after 240 seconds. No retry.") from None
+                raise ProviderError("Codex timed out after 240 seconds. No retry.") from None
             if result.returncode or not output.is_file():
                 raise ProviderError(
-                    "Astra CLI failed. Check codex login status, model access and usage limits."
+                    f"{self.model} CLI failed. Check codex login status, model access and usage limits."
                 )
             raw = output.read_text(encoding="utf-8")
             thread, usage = _receipt(result.stdout, raw)
             if thread in self._threads:
-                raise ProviderError("Astra unexpectedly reused a previous thread.")
+                raise ProviderError("Codex unexpectedly reused a previous thread.")
             self._threads.add(thread)
             print(
-                f"Astra · {usage['input_tokens']} input / {usage['output_tokens']} output tokens",
+                f"{self.model} · {usage['input_tokens']} input / {usage['output_tokens']} output tokens",
                 flush=True,
             )
             return raw
+
+
+# Keep the historical Python provider path usable.
+Astra = Codex

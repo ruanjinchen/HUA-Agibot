@@ -13,8 +13,8 @@ from pathlib import Path
 from threading import Event
 from unittest.mock import Mock, patch
 
-from hua.g1.__main__ import main
-from hua.g1.live import LiveViewer, add_viewer_options
+from hua.a3.__main__ import main
+from hua.a3.live import LiveViewer, add_viewer_options
 
 RGB = (b"head", b"wrist", b"side")
 RUN = {"scene": "kitchen", "task": "Pick up the can.", "limit": 3, "recorded": False}
@@ -38,42 +38,27 @@ def http(v, path, method="GET", **headers):
 
 
 class LiveTests(unittest.TestCase):
-    def test_interface_names_preserve_recorded_controller_ids(self):
-        for name, expected in (
-            ("hua-motion", "motion"),
-            ("HUA-Motion", "motion"),
-            ("motion", "motion"),
-            ("hua-5p", "anchor"),
-            ("HUA-5P", "anchor"),
-            ("anchor", "anchor"),
+    def test_controller_interface(self):
+        console = Mock()
+        with (
+            patch.dict(sys.modules, {"hua.a3.skydive": console}),
+            patch.object(
+                sys, "argv", ["hua.a3", "skydive", "--controller", "hua-5p", "--backend", "sonic"]
+            ),
+            patch("hua.a3.assets.verify_assets"),
         ):
-            console = Mock()
-            with (
-                self.subTest(name=name),
-                patch.dict(os.environ),
-                patch.dict(
-                    sys.modules,
-                    {
-                        "hua.g1.skydive": console,
-                        "hua.g1.anchor.bridge": Mock(),
-                    },
-                ),
-                patch.object(sys, "argv", ["hua.g1", "skydive", "--controller", name]),
-                patch("hua.g1.assets.verify_assets"),
-                patch("importlib.util.find_spec", return_value=object()),
-            ):
-                main()
-                self.assertEqual(console.serve.call_args.args[0].controller, expected)
+            main()
+            self.assertEqual(console.serve.call_args.args[0].controller, "sonic")
 
     def test_original_demo_does_not_open_a_listener(self):
         runtime = Mock()
         runtime.demo.return_value = {}
         with (
             patch.dict(os.environ),
-            patch.dict(sys.modules, {"hua.g1.runtime": runtime}),
-            patch.object(sys, "argv", ["hua.g1", "demo", "--output", "runs/example"]),
-            patch("hua.g1.assets.verify_assets"),
-            patch("hua.g1.live.ThreadingHTTPServer") as listener,
+            patch.dict(sys.modules, {"hua.a3.runtime": runtime}),
+            patch.object(sys, "argv", ["hua.a3", "demo", "--output", "runs/example"]),
+            patch("hua.a3.assets.verify_assets"),
+            patch("hua.a3.live.ThreadingHTTPServer") as listener,
             patch("builtins.print"),
         ):
             os.environ.pop("OPENBLAS_NUM_THREADS", None)
@@ -87,12 +72,12 @@ class LiveTests(unittest.TestCase):
         runtime = Mock()
         runtime.simulate.return_value = {}
         with (
-            patch.dict(sys.modules, {"hua.g1.runtime": runtime}),
-            patch("hua.g1.assets.verify_assets"),
-            patch("hua.g1.__main__.factory") as factory,
-            patch("hua.g1.__main__.LiveViewer") as live,
+            patch.dict(sys.modules, {"hua.a3.runtime": runtime}),
+            patch("hua.a3.assets.verify_assets"),
+            patch("hua.a3.__main__.factory") as factory,
+            patch("hua.a3.__main__.LiveViewer") as live,
             patch("builtins.print"),
-            patch.object(sys, "argv", ["hua.g1", "run", "--task", RUN["task"], "--viewer"]),
+            patch.object(sys, "argv", ["hua.a3", "run", "--task", RUN["task"], "--viewer"]),
         ):
             main()
         factory.assert_called_once_with("hua.chat:Chat")
@@ -107,7 +92,7 @@ class LiveTests(unittest.TestCase):
         camera = Mock()
         camera.LiveCamera.return_value.frame.return_value = b"spectator"
         with (
-            patch.dict(sys.modules, {"hua.g1.live_camera": camera}),
+            patch.dict(sys.modules, {"hua.a3.live_camera": camera}),
             patch("builtins.print"),
             viewer() as v,
             ThreadPoolExecutor(max_workers=1) as pool,
@@ -149,14 +134,14 @@ class LiveTests(unittest.TestCase):
         self.assertFalse(v.worker.is_alive())
         self.assertFalse(v.http.is_alive())
 
-    @unittest.skipUnless(os.getenv("HUA_TEST_G1") == "1", "needs G1 runtime")
+    @unittest.skipUnless(os.getenv("HUA_TEST_A3") == "1", "needs A3 runtime")
     def test_live_views_preserve_robot_images_and_calibration(self):
         import mujoco
         import numpy as np
         from PIL import Image
 
-        from hua.g1.kitchen import kitchen
-        from hua.g1.rgb import Cameras
+        from hua.a3.model import kitchen
+        from hua.a3.rgb import Cameras
 
         model = kitchen()
         data = mujoco.MjData(model)
@@ -193,7 +178,7 @@ class LiveTests(unittest.TestCase):
         v = viewer()
         v.limit, v.task, v.scene, v.recorded = 3, "Test", "kitchen", False
         v.control("step")
-        with patch("hua.g1.live.time") as clock:
+        with patch("hua.a3.live.time") as clock:
             clock.monotonic.return_value = 10
             v.request(RGB)
             clock.monotonic.return_value = 15
@@ -224,9 +209,9 @@ class LiveTests(unittest.TestCase):
                 v.control("step")
             pending.result(timeout=3)
         v.reply(
-            '{"action":{"type":"turn","yaw_rad":0.1,"state_version":1,"frame":"base_at_obs"},"debug":"private"}'
+            '{"action":{"type":"five_point","support":"both","state_version":1},"debug":"private"}'
         )
-        self.assertEqual(v.state()["decision"]["action"]["type"], "turn")
+        self.assertEqual(v.state()["decision"]["action"]["type"], "five_point")
         v.tick(20, [1])
         v.receipt("accepted")
         self.assertTrue(v.paused)
@@ -238,9 +223,9 @@ class LiveTests(unittest.TestCase):
         self.assertNotIn("private", json.dumps(v.state()))
         self.assertEqual(v.state()["summary"], {"outcome": "finish", "strict": False})
 
-    @unittest.skipUnless(os.getenv("HUA_TEST_G1") == "1", "needs G1 runtime")
+    @unittest.skipUnless(os.getenv("HUA_TEST_A3") == "1", "needs A3 runtime")
     def test_interrupt_at_step_boundary_does_not_charge_an_unsent_request(self):
-        from hua.g1.runtime import Recording
+        from hua.a3.recording import Recording
 
         sim, provider = Mock(), Mock()
         sim.viewer.request.side_effect = KeyboardInterrupt
@@ -261,17 +246,10 @@ class LiveTests(unittest.TestCase):
             json.dumps(
                 {
                     "action": {
-                        "type": "motion",
+                        "type": "five_point",
+                        "grip": 1,
+                        "left_wrist": [{"debug": "private"}],
                         "debug": "private",
-                        "actions": [
-                            {
-                                "grip": 1,
-                                "duration_s": 0.5,
-                                "xyz_m": [1, 2, 3],
-                                "quat_wxyz": [{"debug": "private"}],
-                                "extra": "private",
-                            }
-                        ],
                     },
                     "progress": {"internal": "private"},
                     "evidence": "Visible.",
@@ -280,15 +258,12 @@ class LiveTests(unittest.TestCase):
         )
         data = v.state()
         self.assertNotIn("private", json.dumps(data))
-        self.assertEqual(
-            data["decision"]["action"]["actions"],
-            [{"grip": 1, "duration_s": 0.5, "xyz_m": [1, 2, 3]}],
-        )
+        self.assertEqual(data["decision"]["action"], {"type": "five_point", "grip": 1})
 
     def test_error_teardown_does_not_publish_exception_text(self):
         with (
             self.assertRaises(TimeoutError),
-            patch.dict(sys.modules, {"hua.g1.live_camera": Mock()}),
+            patch.dict(sys.modules, {"hua.a3.live_camera": Mock()}),
             patch("builtins.print"),
             viewer() as v,
         ):

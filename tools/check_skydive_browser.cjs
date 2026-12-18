@@ -42,9 +42,9 @@ async function check(browser) {
   const initial = await get();
   assert.equal(initial.operator, 'automation');
   assert.equal(initial.history.length, 0);
-  const fivePoint = ['anchor', 'sonic'].includes(initial.controller);
-  assert.equal(initial.capabilities.right_wrist, fivePoint);
-  const label = {motion:'G1 / HUA-Motion', anchor:'G1 / HUA-5P', sonic:'G1 / HUA-5P / SONIC'}[initial.controller];
+  assert.equal(initial.controller, 'sonic');
+  assert.equal(initial.capabilities.right_wrist, true);
+  const label = 'AgiBot A3 / HUA-5P / SONIC';
   assert(label);
   const errors = [], posts = [], frames = new Set();
   const stage = spectator && await checkSpectator(browser, errors, label);
@@ -71,9 +71,9 @@ async function check(browser) {
   await status('READY');
   await focus();
   assert.equal(await p.locator('#controller').textContent(),label);
-  assert.equal(await p.locator('#tcpLabel').textContent(),fivePoint ? 'Measured TCP' : 'Measured left TCP');
-  assert.equal(await p.locator('#hands').isVisible(),fivePoint);
-  assert.equal(await p.locator('[data-hand="R"]').isEnabled(),fivePoint);
+  assert.equal(await p.locator('#tcpLabel').textContent(),'Measured TCP');
+  assert.equal(await p.locator('#hands').isVisible(),true);
+  assert.equal(await p.locator('[data-hand="R"]').isEnabled(),true);
   assert.equal(await p.locator('#views img').count(),3);
   assert(await p.evaluate(() => [...document.querySelectorAll('#views img')].every(
     i => i.naturalWidth === 640 && i.naturalHeight === 480)));
@@ -91,14 +91,14 @@ async function check(browser) {
   const guide = await p.locator('#contents').innerText();
   assert.match(guide,/LC \/ LO/);
   assert.match(guide,/PARTIAL/);
-  assert.equal(guide.includes('R x y z'),fivePoint);
-  assert.match(guide,fivePoint ? /same action/ : /missed approach/);
+  assert.equal(guide.includes('R x y z'),true);
+  assert.match(guide,/same action/);
   await p.click('#closeDialog');
   await p.click('#pose');
   const snapshot = await p.locator('#contents').innerText();
   assert.match(snapshot,/Left jaw/);
-  assert.equal(snapshot.includes('HUA-5P Tracking'),fivePoint);
-  if (fivePoint) {
+  assert.equal(snapshot.includes('HUA-5P Tracking'),true);
+  {
     const parts = await p.locator('#contents pre').allTextContents();
     assert.equal(parts.length,5);
     for (const pose of parts) assert.match(pose,/^Reference .+\nMeasured .+/);
@@ -164,19 +164,17 @@ async function check(browser) {
   }
   assert(await p.locator('#sequenceLabel').isVisible());
   assert(await p.locator('#singleCommand').isHidden());
-  if (fivePoint) {
+  {
     // Test the console's error reporting when a tracker misses a target.
-    // Anchor 1 retains its original READY assertions for all four commands.
-    const sonic = initial.controller === 'sonic';
-    const tracking = (tolerance, reason) => !sonic ? 'READY' : row => {
+    const tracking = (tolerance, reason) => row => {
       const [miss, angle = 0] = row.error.split(' · ').map(parseFloat);
       assert(Number.isFinite(miss) && Number.isFinite(angle));
       if (miss <= tolerance && angle <= 3) return 'READY';
       assert.equal(row.detail, reason);
       return 'PARTIAL';
     };
-    const walk = await submit(sonic ? 'F50' : 'F10', tracking(30, 'Base off target'));
-    if (sonic) assert(walk.readings.base[0] - s.readings.base[0] > 30);
+    const walk = await submit('F50', tracking(30, 'Base off target'));
+    assert(walk.readings.base[0] - s.readings.base[0] > 30);
     await submit('T-15', tracking(3, 'Turn off target'));
     await submit('L 2 0 0', tracking(5, 'Wrist off target'));
     await submit('R 0 0 2 0 5 0', tracking(5, 'Wrist off target'));
@@ -207,95 +205,6 @@ async function check(browser) {
     assert.equal(open.readings.left.grip,0);
     await photo('jaw');
     await submit('ABORT empty jaw test','FINISHED');
-  } else {
-    await keys.type('L 10 2 -5');
-    await delay(250);
-    assert.equal(posts.length,0);
-    await p.click('[data-camera="1"]');
-    await focus();
-    await p.click('[data-camera="0"]');
-    await focus();
-    await field.dispatchEvent('compositionstart');
-    await keys.press('Enter');
-    await field.dispatchEvent('compositionend');
-    assert.equal(posts.length,0);
-    await field.fill('');
-    const paste = text => p.evaluate(t => {
-      const clipboardData = new DataTransfer();
-      clipboardData.setData('text/plain',t);
-      const field = document.querySelector('#command');
-      if(field.dispatchEvent(new ClipboardEvent('paste',{bubbles:true,cancelable:true,clipboardData}))) {
-        document.execCommand('insertText',false,t);
-      }
-    },text);
-    await paste('LC\nLO');
-    assert.equal(await field.inputValue(),'');
-    await paste('L 0.5 0 0');
-    const one = await submit('L 0.5 0 0','READY',async () => {
-      await keys.press('Enter');
-      await keys.press('Enter');
-    });
-    await focus();
-    assert.equal(await field.inputValue(),'');
-    await keys.press('ArrowUp');
-    assert.equal(await field.inputValue(),'L 0.5 0 0');
-    await control('reset');
-    await p.click('[data-mode="jog"]');
-    await keys.press('1');
-    const jog = await submit('I','READY',async () => {
-      await keys.down('i'); await keys.down('i'); await keys.up('i');
-    });
-    assert.deepEqual(one.action,jog.action);
-    await photo('jog');
-    if (stage) {
-      await stage.waitForFunction(ms => document.querySelector('#time').textContent ===
-        (ms/1000).toFixed(2)+' s' && document.querySelector('#status').textContent === 'READY', jog.ms);
-      await stage.screenshot({path:join(dir,'jog-spectator.png')});
-    }
-    await submit('U','READY',() => p.click('[data-key="u"]'));
-    await p.click('[data-mode="command"]');
-    await focus();
-    await submit('F10');
-    await submit('T-15');
-    await submit('L 2 0 0');
-    await submit('S5');
-    await submit('F10','REJECTED');
-    await photo('rejection');
-    await submit('S0');
-    const closed = await submit('LC');
-    assert(closed.readings.left.width_mm<1);
-    const opened = await submit('LO');
-    assert(opened.readings.left.width_mm>80);
-    await submit('R 2 0 0','REJECTED');
-    await p.check('#sequence');
-    await submit('T10 | missing','REJECTED');
-    await submit('F2 | R 1 0 0','REJECTED');
-    const before = await get();
-    await field.fill('F15 | S5 | LC');
-    await keys.press('Enter');
-    await status('EXECUTING');
-    await delay(200);
-    await keys.press('Escape');
-    await status('PAUSED');
-    const stopped = await get();
-    assert.equal(stopped.state_version,before.state_version+1);
-    assert.equal(stopped.readings.target_squat_cm,0);
-    await photo('paused');
-    await p.click('#resume');
-    await status('READY');
-    await p.reload();
-    await status('READY');
-    assert.equal((await get()).state_version,stopped.state_version);
-    await p.check('#sequence');
-    const sequence = await submit('LO | S5 | S0');
-    assert.equal(sequence.history.at(-1).step,3);
-    await control('reset');
-    await p.check('#sequence');
-    const partial = await submit('L 120 0 0 C | F10','PARTIAL');
-    assert.equal(partial.readings.left.grip,0);
-    assert.equal(partial.history.at(-1).step,1);
-    await photo('partial');
-    await submit('END','FINISHED');
   }
   if (stage) {
     await stage.bringToFront();

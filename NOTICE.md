@@ -1,33 +1,21 @@
-# Humanoid-Use Agent (HUA)
+# Humanoid-Use Agent for AgiBot A3
 
 Copyright 2026 Ziyu Qiu (QiuQiuCave)
 
-HUA's original software, documentation, Stable-1000 export and project-authored examples are available under the [Apache License, Version 2.0](LICENSE). The accompanying Unitree files retain their own license.
+Original [Humanoid-Use Agent](https://github.com/QiuQiuCave/Humanoid-Use-Agent) software, project documentation, the S1-A-T5 kitchen with its seven generated textures and the retained R2V2 example are accompanied by the [Apache License, Version 2.0](LICENSE). The project evolved from QiuQiuCave/Postman_Deploy revision `542a3272b503363484ca0891ac32dd0f819fab1f`. Earlier Postman documentation credits ccrpRepo/RoboMimic_Deploy for the original deployment framework.
 
-## Robot description
+This adaptation changes the simulated body, policy interface, tool linkage, camera geometry, UI, replay checks and tests. External dependencies include MuJoCo, NumPy, SciPy, Pillow, ONNX Runtime and FFmpeg.
 
-The Mode 15 Dex1-1 URDF and 37 referenced meshes under `g1_description/` come from [Unitree Robotics, unitree_ros at 42af0795](https://github.com/unitreerobotics/unitree_ros/tree/42af0795621533717003885bdcbe1c88266a1ce4/robots/g1_description). The [BSD 3-Clause copyright notice, conditions and disclaimer](g1_description/LICENSE.unitree_ros) accompany these files. HUA adds actuator, camera, finger-pad and scene definitions at runtime.
+## AgiBot A3 and SONIC
 
-## Software and data
+The URDF and 63 STL files in [a3_description](a3_description) come from [AgiBotTech/sonic_for_a3 at 0311d71](https://github.com/AgibotTech/sonic_for_a3/tree/0311d712e3d6febbafd58dcb8b09417e4b2a3bb1/gear_sonic/data/assets/robot_description/urdf/a3) and derive from [A3-A3U-robot-model](https://github.com/AgibotTech/A3-A3U-robot-model). See the [Mulan PSL v2 license](a3_description/MulanPSL-2.0.txt) and [upstream third-party notices](https://github.com/AgibotTech/sonic_for_a3/blob/0311d712e3d6febbafd58dcb8b09417e4b2a3bb1/docs/THIRD_PARTY_NOTICES.md).
 
-The development project evolved from QiuQiuCave/Postman_Deploy at revision `542a3272b503363484ca0891ac32dd0f819fab1f`. Earlier Postman documentation credits `ccrpRepo/RoboMimic_Deploy` for the original deployment framework.
+A3-fast motor parameters and observation conventions follow the AgiBot release, built on NVIDIA GR00T-WholeBodyControl and SONIC. Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved. The [upstream notice](a3_description/NOTICE.sonic_for_a3) is preserved verbatim. The installed [089 checkpoint](docs/sonic.md) comes from [sonic-for-a3/sonic](https://huggingface.co/sonic-for-a3/sonic/tree/a4e3b648d49d9eed0b226d8aa5399bbcf1749f2a/089_step136000), with its [license](policy/sonic/089_step136000/LICENSE).
 
-The [Stable-1000 export](docs/g1-assets.md) contains an ONNX actor, controller configuration and numerical parity data. MuJoCo, NumPy, ONNX Runtime and FFmpeg are external dependencies.
+## OmniPicker 3
 
-The kitchen demo includes HUA's S1-A-T5 room and seven project-generated textures. The robot portion of its MJCF adapts the Unitree Mode 15 description credited above, with HUA's floating base, actuators, cameras and gripper pads. The 25 kitchen decisions and 11 original shelf decisions include reference digests of the respective physics streams.
-
-The laboratory examples are two selected HUA-Bench decision traces. Names of third-party products and projects identify the configurations used in research.
+The project uses a subset of the supplied AgiLink OmniPicker 3 description, version 1.0.0, including the OP3 P0 URDF, STL meshes, vendor documentation and reference linkage script. [The supplied package metadata](omnipicker_3_description/package.xml) identifies the license as BSD without specifying the variant. No standalone text was provided in that source folder. The packaging identifier LicenseRef-OmniPicker-BSD reflects this metadata. Confirm applicable redistribution terms with the supplier before publication.
 
 ## University marks
 
-The HKU seal and the archived graphics in `docs/media/` include marks belonging to [The University of Hong Kong](https://www.hku.hk/en/about-hku/university-identity), [Tsinghua University](https://vi.tsinghua.edu.cn/gk/xxbz/xh.htm) and [Shanghai Jiao Tong University](https://vi.sjtu.edu.cn/index.php/articles/bulletin/13). Each institution sets its own terms for use of its mark.
-
-## Optional Anchor 1 integration
-
-The HUA-5P backend uses [Archon Robotics Anchor 1](https://github.com/ArchonRobotics/anchor/tree/6d8f0db5fec4d8196706e3183ef208bf4c934307). The external installation retains the upstream LICENSE, NOTICE and third-party notices. Archon Robotics' original software is Apache-2.0. Its contributions to the [anchor_1_release_v0 policy weights and model-specific deployment metadata](https://huggingface.co/ArchonRobotics/anchor) are covered by [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). Other contributors' terms continue to apply. See the upstream [NOTICE](https://github.com/ArchonRobotics/anchor/blob/6d8f0db5fec4d8196706e3183ef208bf4c934307/NOTICE).
-
-The user-initiated setup fetches the upstream sources, model package, Microsoft ONNX Runtime 1.16.3 (MIT, with its third-party notices) and nlohmann/json 3.11.3 (MIT). HUA distributes the adapter and 14 recorded HUA model replies. The third-party downloads, model weights and compiled CPU tracker live outside the HUA distribution.
-
-## Optional SONIC execution
-
-The HUA-5P adapter follows the G1 observation layout, joint order and motor parameters in NVIDIA’s [GR00T-WholeBodyControl](https://github.com/NVlabs/GR00T-WholeBodyControl/tree/1e1ec4f5f27e6c3e03048f693bd7c60cce04afda/gear_sonic_deploy). The encoder, decoder and observation configuration are obtained separately from [NVIDIA GEAR-SONIC](https://huggingface.co/nvidia/GEAR-SONIC) under the upstream terms.
+The seal and institutional crests under docs/media belong to [The University of Hong Kong](https://www.hku.hk/en/about-hku/university-identity), [Tsinghua University](https://vi.tsinghua.edu.cn/gk/xxbz/xh.htm) and [Shanghai Jiao Tong University](https://vi.sjtu.edu.cn/index.php/articles/bulletin/13). Each institution sets its own terms for use of its mark.

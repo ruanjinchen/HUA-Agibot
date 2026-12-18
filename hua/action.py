@@ -96,7 +96,11 @@ def decode(raw):
 
 
 def schema(body):
-    """Native HUA v1 envelope. The body gate still enforces numerical limits."""
+    """The body gate still enforces numerical limits."""
+    if "five_point" in body["actions"]:
+        from .a3.protocol import response_schema
+
+        return response_schema()
 
     def obj(**fields):
         return {
