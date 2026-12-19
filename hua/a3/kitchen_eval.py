@@ -8,7 +8,7 @@ import numpy as np
 
 from .demo import TASK as DEMO_TASK
 from .gripper import pad_state
-from .model import LINKS, A3Plant, kitchen
+from .model import LINKS, A3Plant, recorded_kitchen
 
 TASK = (
     "Take the beverage can from the dining table and put it on the upper shelf of the pantry rack."
@@ -269,7 +269,7 @@ def audit(folder: Path, outcome, *, compare=False):
     trace = folder / "public" / "trace.json"
     turns = json.loads(trace.read_bytes())["turns"] if trace.exists() else []
     with np.load(folder / "physics.npz", allow_pickle=False) as z:
-        t, weight = _measure(kitchen(spec["seed"]), z["qpos"], z["ctrl"])
+        t, weight = _measure(recorded_kitchen(spec), z["qpos"], z["ctrl"])
     window = outcome != "finish" or bool(
         turns
         and turns[-1]["result"] == "finish"

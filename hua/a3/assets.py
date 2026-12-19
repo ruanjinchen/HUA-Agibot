@@ -50,10 +50,11 @@ def verified_urdf():
     return robot
 
 
-def verify_assets():
+def verify_assets(*, policy=True):
     verified_urdf()
     verified_gripper()
-    verified_policy()
+    if policy:
+        verified_policy()
     return assets_root()
 
 

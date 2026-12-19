@@ -32,7 +32,7 @@ _INERTIA = (
 _FRICTION = ([0.15] * 4 + [0.25] * 2) * 2 + [0.15] * 3 + [0.1] * 14
 
 
-def fixture(*, tools=True):
+def fixture(*, tools=True, pad_model=gripper.STANDARD):
     robot = verified_urdf()
     for mesh in robot.iter("mesh"):
         mesh.set("filename", str(URDF_REL.parent / mesh.attrib["filename"]))
@@ -72,15 +72,15 @@ def fixture(*, tools=True):
         )
     if tools:
         for side in SIDES:
-            gripper.configure(spec, side)
+            gripper.configure(spec, side, pad_model=pad_model)
     _camera(spec.body("head_pitch_Link"), "head", [0.12, 0, 0.03], [1, 0, -0.86], 75)
     return spec
 
 
-def kitchen(seed=SEED):
+def kitchen(seed=SEED, *, pad_model=gripper.STANDARD):
     if type(seed) is not int or seed != SEED:
         raise ValueError(f"The kitchen has a fixed seed ({SEED})")
-    spec = fixture()
+    spec = fixture(pad_model=pad_model)
     spec.modelname = "HUA AgiBot A3 kitchen"
     pelvis = spec.body(LINKS[0])
     pelvis.pos[0] = -3
@@ -99,6 +99,11 @@ def kitchen(seed=SEED):
     spec.texturedir = str(scene)
     spec.attach(room, prefix="", frame=spec.worldbody.add_frame())
     return spec.compile()
+
+
+def recorded_kitchen(scene):
+    """Older recordings predate the selectable OP3 contact model."""
+    return kitchen(scene["seed"], pad_model=scene.get("pad_model", gripper.STANDARD))
 
 
 class A3Plant:

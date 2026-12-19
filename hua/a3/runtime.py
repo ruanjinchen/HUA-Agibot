@@ -14,6 +14,7 @@ from .demo import TASK as DEMO_TASK
 from .demo import A3Demo
 from .geometry import SEED
 from .recording import Recording, save
+from .transfer import KitchenTransfer
 
 
 def _digests(folder):
@@ -21,9 +22,16 @@ def _digests(folder):
         return {k: digest(z[k].tobytes()) for k in sorted(z.files)}
 
 
-def demo(output, *, viewer=None, scene="kitchen"):
+def demo(output, *, viewer=None, motion="baseline", scene="kitchen", backend="sonic"):
     return simulate(
-        A3Demo(), output, task=DEMO_TASK, scene=scene, viewer=viewer, limit=len(A3Demo.steps)
+        A3Demo(),
+        output,
+        task=DEMO_TASK,
+        scene=scene,
+        viewer=viewer,
+        motion=motion,
+        limit=len(A3Demo.steps),
+        backend=backend,
     )
 
 
@@ -35,6 +43,8 @@ def simulate(
     limit=40,
     seed=None,
     scene="kitchen",
+    motion="baseline",
+    backend="sonic",
     viewer=None,
 ):
     if scene != "kitchen" or (seed is not None and (type(seed) is not int or seed != SEED)):
@@ -43,9 +53,14 @@ def simulate(
     if not isinstance(task, str) or not task.strip() or type(limit) is not int or limit < 1:
         raise ValueError("expected an instruction and a positive decision budget")
     output = Path(output)
-    output.mkdir(parents=True, exist_ok=False)
     exercise = isinstance(provider, A3Demo)
+    transfer = isinstance(provider, KitchenTransfer)
+    if transfer and (task != kitchen_eval.TASK or motion != "natural"):
+        raise ValueError("KitchenTransfer requires the default task and natural motion")
+    output.mkdir(parents=True, exist_ok=False)
     metadata = {
+        "controller": backend,
+        "motion": motion,
         "provider": type(provider).__name__,
         "task": task,
         "limit": limit,
@@ -56,7 +71,8 @@ def simulate(
         metadata["decision_model"] = provider.model
     if isinstance(provider, Codex):
         metadata.update(reasoning_effort=provider.effort, fast=provider.fast)
-    metadata["versions"]["onnxruntime"] = version("onnxruntime")
+    if backend == "sonic":
+        metadata["versions"]["onnxruntime"] = version("onnxruntime")
     with open_body(viewer, output, metadata=metadata) as body:
         sim = body.sim
         if viewer:
@@ -91,11 +107,12 @@ def simulate(
             (output / "outcome.txt").write_text(outcome, encoding="utf-8")
             turns = recorder.trace["turns"]
             summary = {
-                "controller": "sonic",
+                "controller": backend,
+                "motion": motion,
                 "robot": "a3",
                 "outcome": outcome,
                 "requests": len(turns),
-                "model_calls": 0 if exercise else len(turns),
+                "model_calls": 0 if exercise or transfer else len(turns),
                 "rejected": sum(t["result"] == "rejected" for t in turns),
                 "provider_seconds": sum(t.get("wait_s", 0) for t in turns),
                 "simulation_seconds": sim.ms / 1000,

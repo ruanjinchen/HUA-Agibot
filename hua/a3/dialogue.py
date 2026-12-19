@@ -32,6 +32,11 @@ class ChatViewer(LiveViewer):
         self.phase = "resetting"
         self.provider = ""
         self.continuous = getattr(args, "continuous", False)
+        self.motion = getattr(args, "motion", "baseline")
+        self.backend = getattr(args, "backend", "sonic")
+        self.rtc_distance = getattr(args, "rtc_distance", None) or (
+            1.2 if self.motion == "natural" else 2.5
+        )
         self.rtc = getattr(args, "rtc", False)
         self.scene, self.task, self.limit, self.recorded = "kitchen", "", 0, False
 
@@ -69,6 +74,7 @@ class ChatViewer(LiveViewer):
                 "provider": self.provider,
                 "continuous": self.continuous,
                 "rtc": self.rtc,
+                "motion": self.motion,
                 "pending": self.pending is not None,
                 "messages": [m.copy() for m in self.messages[-60:]],
             }
@@ -366,6 +372,10 @@ def converse(viewer, provider, folder, *, limit, open_body):
         "provider": viewer.provider,
         "continuous": viewer.continuous,
         "rtc": viewer.rtc,
+        "rtc_distance": viewer.rtc_distance if viewer.rtc else None,
+        "initial_speed": viewer.speed,
+        "motion": viewer.motion,
+        "controller": getattr(viewer, "backend", "sonic"),
         "episodes": [],
     }
     _save(root / "summary.json", {**summary, "outcome": "running", "requests": 0})

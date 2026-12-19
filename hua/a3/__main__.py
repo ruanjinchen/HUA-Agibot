@@ -30,7 +30,7 @@ def decision_provider(args):
         return Codex(
             model=args.model if args.model is not None else DEFAULT_MODEL,
             effort=args.effort or "high",
-            fast=args.fast,
+            fast=args.fast is not False,
         )
     return factory(args.provider or "hua.chat:Chat")
 
@@ -40,6 +40,8 @@ def main():
     sub = parser.add_subparsers(dest="mode", required=True)
     assets = sub.add_parser("check", help="check the A3 assets, checkpoint and kitchen")
     demo = sub.add_parser("demo", help="run the offline walking, wrist and gripper exercise")
+    transfer = sub.add_parser("transfer", help="run S1-A-T5 with the offline A3 visual policy")
+    transfer.set_defaults(motion="natural")
     live = sub.add_parser("run", help="run a user-selected provider in the same room")
     chat = sub.add_parser("chat", help="give A3 successive tasks from the live browser")
     console = sub.add_parser(
@@ -63,7 +65,9 @@ def main():
         metavar="SCREEN",
         help="open a read-only front follow view (Mac display number, default 2)",
     )
-    for command in (assets, demo, live, chat, console):
+    for command in (demo, live, chat):
+        command.add_argument("--motion", choices=("baseline", "natural"), default="baseline")
+    for command in (assets, demo, transfer, live, chat, console):
         command.add_argument(
             "--controller",
             type=str.lower,
@@ -74,9 +78,9 @@ def main():
         command.add_argument(
             "--backend",
             type=str.lower,
-            choices=("sonic",),
+            choices=("sonic",) if command is console else ("sonic", "walk-ik"),
             default="sonic",
-            help="SONIC A3-fast 089 / 136k",
+            help="A3 motion backend (default: sonic)",
         )
     add_viewer_options(chat)
     chat.set_defaults(viewer=True)
@@ -102,7 +106,10 @@ def main():
             "--effort", choices=EFFORTS, help="Codex reasoning effort (default high)"
         )
         command.add_argument(
-            "--fast", action="store_true", help="request Codex Fast mode (increased usage)"
+            "--fast",
+            action=argparse.BooleanOptionalAction,
+            default=None,
+            help="request Codex Fast mode (default on, increased usage)",
         )
         if command is chat:
             source.add_argument(
@@ -122,8 +129,13 @@ def main():
         action="store_true",
         help="allow up to three walking segments per model request",
     )
+    chat.add_argument(
+        "--rtc-distance",
+        type=float,
+        help="RTC translation cap in metres (natural 1.2, baseline 2.5)",
+    )
     chat.add_argument("--output", type=Path, help="new session directory")
-    for cmd in (demo, live):
+    for cmd in (demo, transfer, live):
         cmd.add_argument(
             "--scene",
             choices=("kitchen",),
@@ -133,6 +145,8 @@ def main():
         add_viewer_options(cmd)
         cmd.add_argument("--output", type=Path, help="new directory (default: unique under runs/)")
         cmd.add_argument("--video", action="store_true", help="also render replay.mp4")
+    for cmd in (chat, live):
+        cmd.set_defaults(viewer_speed=0.5)
     live.add_argument("--limit", type=int, help="maximum provider requests (viewer default: 40)")
     live.add_argument("--task", help="override the original English instruction")
     live.add_argument("--seed", type=int, help="scene seed (kitchen is fixed at 1401)")
@@ -142,7 +156,7 @@ def main():
         "replay", help="inspect a saved simulation in MuJoCo (Mac: use mjpython)"
     )
     replay.add_argument(
-        "folder", type=Path, help="world or episode directory containing physics.npz"
+        "folder", type=Path, help="recording directory containing physics.npz or replay.npz"
     )
     replay.add_argument(
         "--start", type=float, default=0, help="start at this simulation time in seconds"
@@ -157,13 +171,16 @@ def main():
     report.add_argument("folder", type=Path)
     report.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
+    if args.mode == "chat" and args.rtc_distance is not None:
+        if not args.rtc or not 0.32 <= args.rtc_distance <= 2.5:
+            parser.error("--rtc-distance requires --rtc and a distance from 0.32 to 2.5 m")
     if hasattr(args, "controller"):
         args.controller = args.backend
     if args.mode == "skydive" and args.spectator is not None and args.spectator < 1:
         parser.error("--spectator requires a positive display number")
     if args.mode in ("chat", "run"):
         if (
-            args.fast or args.effort or args.model is not None
+            args.fast is not None or args.effort or args.model is not None
         ) and args.provider not in CODEX_PROVIDERS:
             parser.error("--fast, --effort and --model require --codex")
         if args.provider in CODEX_PROVIDERS and args.limit is None:
@@ -173,18 +190,23 @@ def main():
     if args.mode == "chat" and (args.continuous or args.rtc) and args.replay:
         parser.error("--continuous and --rtc require a live provider")
     configure_renderer(args)
-    if args.mode in ("demo", "skydive") or getattr(args, "replay", False):
+    if args.mode in ("demo", "transfer", "skydive") or getattr(args, "replay", False):
         # Keep CPU replay deterministic unless the user selected a thread count.
         os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
     from .assets import verify_assets
 
     try:
-        verify_assets()
+        verify_assets(policy=getattr(args, "backend", None) == "sonic")
         if args.mode == "check":
             from .sonic import check
 
-            check()
-            print("AgiBot A3 · OmniPicker 3 · HUA-5P · SONIC A3-fast 089 / 136k · 50 Hz CPU ready")
+            check(backend=args.backend)
+            label = (
+                "SONIC A3-fast 089 / 136k · 50 Hz"
+                if args.backend == "sonic"
+                else "Walk + arm IK · 250 Hz"
+            )
+            print(f"AgiBot A3 · OmniPicker 3 · HUA-5P · {label} CPU ready")
             return
         if args.mode == "replay":
             from .playback import play
@@ -244,7 +266,25 @@ def main():
         print(f"Episode directory: {args.output}", flush=True)
         with LiveViewer(args) as viewer:
             if args.mode == "demo":
-                result = replay_demo(args.output, scene=args.scene, viewer=viewer)
+                result = replay_demo(
+                    args.output,
+                    motion=args.motion,
+                    scene=args.scene,
+                    viewer=viewer,
+                    backend=args.backend,
+                )
+            elif args.mode == "transfer":
+                from .transfer import KitchenTransfer
+
+                result = simulate(
+                    KitchenTransfer(),
+                    args.output,
+                    limit=KitchenTransfer.budget,
+                    motion=args.motion,
+                    backend=args.backend,
+                    scene=args.scene,
+                    viewer=viewer,
+                )
             else:
                 result = simulate(
                     provider,
@@ -253,6 +293,8 @@ def main():
                     task=args.task,
                     limit=40 if args.limit is None else args.limit,
                     seed=args.seed,
+                    motion=args.motion,
+                    backend=args.backend,
                     viewer=viewer,
                 )
             if viewer:

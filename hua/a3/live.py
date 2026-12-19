@@ -250,8 +250,10 @@ class LiveViewer:
             return {
                 "task": self.task,
                 "scene": self.scene,
-                "controller": "sonic",
+                "controller": getattr(self.args, "backend", "sonic"),
                 "recorded": self.recorded,
+                "transfer": getattr(self.args, "mode", None) == "transfer",
+                "motion": getattr(self.args, "motion", "baseline"),
                 "phase": self.phase,
                 "paused": self.paused,
                 "speed": self.speed,

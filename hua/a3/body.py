@@ -2,11 +2,12 @@
 
 from contextlib import contextmanager
 
+from . import gripper
 from .assets import CHECKPOINT, FILES
 from .geometry import SEED
 from .kitchen_eval import WARMUP
 from .model import kitchen
-from .profile import PROMPT_VERSION
+from .profile import SYSTEMS
 from .protocol import Decisions
 from .recording import save
 from .rgb import Cameras, png
@@ -19,7 +20,7 @@ class A3Body:
         self.model = robot.plant.model
         self.initial_qpos = robot.states[0]
         self.cameras = cameras
-        self.decisions = Decisions()
+        self.decisions = Decisions(system=SYSTEMS[robot.prompt_version])
         self.observation = None
         self.pending = False
         self.grip_at_ms = None
@@ -38,7 +39,7 @@ class A3Body:
         self.pending = True
         return self.decisions.request(task, remaining, self.observation, self.images, dialogue)
 
-    def apply(self, raw, number, *, on_progress=None, shift_xy=None):
+    def apply(self, raw, number, *, on_progress=None, shift_xy=None, walk_limit=None):
         if not self.pending:
             raise RuntimeError("no pending decision")
         self.pending = False
@@ -49,10 +50,13 @@ class A3Body:
 
             reference = reference.copy()
             reference[:, :3] += Frame.at(reference).yaw.apply([*shift_xy, 0.0])
-        result, error, path = self.decisions.submit(raw, reference)
+        if self.sim.natural:
+            self.decisions.planner.original = self.sim.ref if shift_xy is not None else None
+            self.decisions.planner.lead = self.sim.join[1] if self.sim.join else None
+        result, error, path = self.decisions.submit(raw, reference, walk_limit=walk_limit)
         self.grip_at_ms = None
         if path is not None:
-            if shift_xy is not None:
+            if shift_xy is not None and not self.sim.natural:
                 self.sim.ref = reference
                 self.sim.prev = reference.copy()
             self.grip_at_ms = self.sim.execute(path, on_progress=on_progress)
@@ -65,18 +69,29 @@ class A3Body:
 
 @contextmanager
 def open_body(viewer, folder, *, metadata=None):
-    model = kitchen()
-    sim = SonicPlant(model, viewer)
-    with Cameras(model) as cameras:
+    motion = (metadata or {}).get("motion", getattr(viewer, "motion", "baseline"))
+    backend = (metadata or {}).get("controller", getattr(viewer, "backend", "sonic"))
+    pad_model = gripper.FIRM if backend == "walk-ik" else gripper.STANDARD
+    model = kitchen(pad_model=pad_model)
+    if backend == "walk-ik":
+        from .walk_ik import WalkIK
+
+        sim = WalkIK(model, viewer, natural=motion == "natural")
+    elif backend == "sonic":
+        sim = SonicPlant(model, viewer, natural=motion == "natural")
+    else:
+        raise ValueError(f"Unknown A3 backend {backend}")
+    with Cameras(model, detailed_side=backend == "walk-ik") as cameras:
         save(
             folder / "scene.json",
             {
                 **(metadata or {}),
                 "robot": "a3",
-                "prompt_version": PROMPT_VERSION,
-                "controller": "sonic",
-                "checkpoint": CHECKPOINT,
-                "sonic_files": FILES,
+                "motion": motion,
+                "prompt_version": sim.prompt_version,
+                "controller": backend,
+                "pad_model": pad_model,
+                **({"checkpoint": CHECKPOINT, "sonic_files": FILES} if backend == "sonic" else {}),
                 "scene": "kitchen",
                 "seed": SEED,
             },

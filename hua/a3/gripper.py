@@ -11,6 +11,8 @@ from .geometry import _camera
 
 # Wrist +X is the tool axis. The flange extends 10 mm behind the OP3 origin.
 MOUNT = 0.058
+STANDARD = "op3-v1"
+FIRM = "op3-firm-v2"
 OPEN = 0.020
 CLOSED = 0.001  # Leave clearance for the rubber pad surfaces.
 DRIVES = ("left_op3_joint1", "right_op3_joint1")
@@ -56,7 +58,9 @@ def mount(robot, tool, side):
     ET.SubElement(joint, "child", link=prefix + "base_link")
 
 
-def configure(spec, side):
+def configure(spec, side, *, pad_model=STANDARD):
+    if pad_model not in (STANDARD, FIRM):
+        raise ValueError(f"Unknown OP3 contact model {pad_model}")
     prefix = side + "_op3_"
     base = spec.body(prefix + "base_link")
     base.add_geom(
@@ -86,7 +90,7 @@ def configure(spec, side):
                 solref=[0.002, 1],
                 solimp=[0.99, 0.999, 0.0001, 0.5, 2],
             )
-        link(6).add_geom(
+        pad = link(6).add_geom(
             name=f"{side}_pad_{digit}",
             type=mj.mjtGeom.mjGEOM_BOX,
             pos=[0.0165, sign * 0.048, 0],
@@ -98,6 +102,11 @@ def configure(spec, side):
             solref=[0.005, 1],
             group=3,
         )
+        if pad_model == FIRM:
+            # Reduce soft-contact creep under sustained torsional load.
+            # Only contact impedance changes. Same patch, friction and drive limits.
+            # Simulation estimate, not an identified hardware parameter.
+            pad.solimp[:2] = [0.99, 0.999]
     for n in OPEN_ANGLES:
         j = spec.joint(prefix + "joint" + str(n))
         j.damping, j.armature = 0.005, 0.00001

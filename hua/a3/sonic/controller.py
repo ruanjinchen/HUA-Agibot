@@ -1,99 +1,33 @@
 """AgiBot A3 whole-body HUA-5P tracker with a fused SONIC A3-fast policy."""
 
-import mujoco as mj
 import numpy as np
 
-from .. import gripper
-from ..five_point import HZ, Frame, packet, rot
-from ..model import LINKS, A3Plant, fixture
-from ..profile import FLOOR_Z
+from ..five_point import HZ, rot
+from ..simulation import Simulation
 from .feedback import StrideFeedback, arm_error
-from .ik import ReferenceIK
 from .policy import Policy
 
 
-class SonicPlant:
+class SonicPlant(Simulation):
+    @property
+    def prompt_version(self):
+        from ..profile import PROMPT_VERSION
+
+        return 4 if self.natural else PROMPT_VERSION
+
     offsets = np.arange(10)
 
-    def __init__(self, model, viewer=None):
+    def __init__(self, model, viewer=None, *, natural=False):
         self.controller = Policy()
-        self.viewer = viewer
-        self.plant = A3Plant(model)
+        super().__init__(model, viewer, natural=natural)
         # Single linear drive per OP3. Gains are for simulation only.
         self.kp = np.r_[self.controller.kp, 14000, 14000]
         self.kd = np.r_[self.controller.kd, 160, 160]
 
-        self.data = self.plant.data
-        self.origin = np.r_[self.data.joint("floating_base").qpos[:2], 0.0]
-        self.ref = self.read()
-        self.ref[3:, 2:] = [FLOOR_Z, 1.0, 0.0, 0.0, 0.0]
-        self.prev = self.ref.copy()
-        self.before = None
-        self.grip = 0
-        self.left_slide = gripper.OPEN
-        self.torques = []
-        self.states = [self.data.qpos.copy()]
-        self.velocities = [self.data.qvel.copy()]
-        self.plant.record = self.record
-        self.logs = []
-        self.ticks = 0
-
-        self.ik = ReferenceIK(
-            fixture(tools=False).compile(), self.plant.sensors()[3][:29], links=LINKS
-        )
         self.stride = None
         self.arm_trim = np.zeros(14)
         self.inputs = []
         self._prepare(self.ref[None])
-
-    def record(self, ctrl, qpos, qvel):
-        self.torques.append(ctrl)
-        self.states.append(qpos)
-        self.velocities.append(qvel)
-        if self.viewer and len(self.torques) % 20 == 0:
-            self.viewer.tick(len(self.torques), qpos)
-
-    def read(self):
-        self.plant.sensors()
-        links = [self.data.body(name) for name in LINKS]
-        return np.array([np.r_[link.xpos - self.origin, link.xquat] for link in links])
-
-    def observe(self, cameras, version, *, reference=None):
-        reference = self.ref if reference is None else reference
-        f = Frame.at(reference)
-        actual = f.local(self.read())
-        ref = f.local(reference)
-        photos, cal = cameras.frames(self.data, (f.origin + self.origin, f.yaw.as_matrix()))
-        return {
-            "state_version": version,
-            "frame_in_start_xy_yaw_deg": [
-                *f.origin[:2],
-                np.rad2deg(f.yaw.as_rotvec()[2]),
-            ],
-            "reference": packet(ref),
-            "measured": packet(actual),
-            **self._tool_state(actual),
-            "grip": self.grip,
-            "cameras": cal,
-        }, photos
-
-    def _targets(self, joints):
-        return np.r_[joints, self.left_slide, gripper.OPEN]
-
-    def _tool_state(self, actual):
-        mj.mj_fwdPosition(self.plant.model, self.data)
-        result = {}
-        for side, idx in (("left", 1), ("right", 2)):
-            center, width = gripper.pad_state(self.data, side)
-            wrist = self.data.body(LINKS[idx])
-            offset = wrist.xmat.reshape(3, 3).T @ (center - wrist.xpos)
-            if idx == 1:
-                result["left_tcp_xyz"] = (
-                    (actual[idx, :3] + rot(actual[idx]).apply(offset)).round(5).tolist()
-                )
-                result["left_jaw_width"] = round(float(width), 5)
-            result[side + "_tcp_offset"] = offset.round(6).tolist()
-        return result
 
     def _tick(self, window, settling=False, *, moving_arms=False):
         measured = self.read()
@@ -110,25 +44,6 @@ class SonicPlant:
         self.before = now
         self.ticks += 1
 
-    @property
-    def ms(self):
-        return self.ticks * 20
-
-    def hold(self, n, *, trim=True, grip=None):
-        if grip is not None:
-            self.grip = grip
-            # Zero endpoint speed and acceleration limit overshoot at full closure.
-            # Use the previous command, so holding an object keeps the closing effort.
-            start = self.left_slide
-            goal = gripper.CLOSED if grip else gripper.OPEN
-        for i in range(n):
-            if grip is not None:
-                t = min(1.0, (i + 1) / (HZ / 2))
-                u = t**3 * (10 - 15 * t + 6 * t**2)
-                self.left_slide = start + (goal - start) * u
-            self._tick(np.stack([self.prev] + [self.ref] * 4), trim and i >= 9)
-            self.prev = self.ref
-
     def _prepare(self, poses):
         # Project only the current accepted action. Lookahead never spans a decision.
         self.joints = np.array([self.ik.solve(frame) for frame in poses])
@@ -141,24 +56,59 @@ class SonicPlant:
     def execute(self, path, *, on_progress=None):
         if not np.array_equal(path.poses[0], self.ref):
             raise ValueError("reference changed")
+        from ..natural import blend_velocity, join_velocity
+
+        incoming = self.join
+        self.join = None
+        if incoming:
+            blend_velocity(path.poses, incoming[0], incoming=True)
         self.stride = StrideFeedback(path) if path.steps > 1 else None
         self._prepare(path.poses)
         frames = path.poses
+        ready = None
+        cutoff = len(frames) - 1 - min(22, (len(frames) - 1) // 3) - 10
         block = np.concatenate(([self.prev], frames, [frames[-1]] * 2))
         # First policy tick at or after 20% of the walk, excluding settling.
         trigger = (len(frames) - 1 + 4) // 5
         for i in range(len(frames) - 1):
+            if self.natural and ready and i == cutoff:
+                delta = ready()
+                velocity = join_velocity(frames, delta) if delta else None
+                if (
+                    velocity is not None
+                    and np.linalg.norm(self.read()[0, :2] - frames[i, 0, :2]) < 0.18
+                ):
+                    # Update before the 10-tick encoder window sees the modified tail.
+                    blend_velocity(frames, velocity, incoming=False)
+                    block[1 : 1 + len(frames)] = frames
+                    start = len(frames) - 1 - min(22, (len(frames) - 1) // 3)
+                    self.ik.previous = self.joints[start - 1].copy()
+                    self.joints[start:] = [self.ik.solve(p) for p in frames[start:]]
+                    self.velocity[start:-1] = (
+                        self.joints[start + 1 :] - self.joints[start - 1 : -2]
+                    ) * (HZ / 2)
+                    self.velocity[-1] = (self.joints[-1] - self.joints[-2]) * HZ
+                    last = np.argmax(
+                        frames[-1 - round((len(frames) - 1) / (2 * path.steps)), 3:, 2]
+                    )
+                    self.join = (velocity, bool(last == 1))
             self._tick(block[i : i + 5], moving_arms=path.steps == 0)
             if on_progress and path.steps > 1 and i + 1 == trigger:
-                on_progress(frames[-1], i + 1, len(frames) - 1)
+                ready = on_progress(frames[-1], i + 1, len(frames) - 1)
         self.prev = frames[-2]
         self.ref = frames[-1]
-        self.hold(78 if path.steps == 0 else 46)
+        if self.join is None:
+            self.hold(path.settle)
         if path.grip != self.grip:
             at = self.ms
             self.hold(32, grip=path.grip)
             return at
         return None
+
+    def stop_join(self):
+        if self.join is not None:
+            self.join = None
+            self.hold(22)
 
     def _track(self, window, measured, omega, q, dq, settling, moving_arms):
         ids = np.minimum(self.index + self.offsets, len(self.joints) - 1)
@@ -205,11 +155,4 @@ class SonicPlant:
     def save(self, folder):
         names = ("nominal", "windows", "measured", "targets", "raw")
         streams = dict(zip(names, zip(*self.logs, strict=True), strict=True)) if self.logs else {}
-        np.savez(
-            folder / "physics.npz",
-            qpos=self.states,
-            ctrl=self.torques,
-            qvel=self.velocities,
-            **streams,
-            sonic_obs=self.inputs[: self.ticks],
-        )
+        self._save(folder, **streams, sonic_obs=self.inputs[: self.ticks])

@@ -7,22 +7,23 @@ import mujoco
 import numpy as np
 
 WIDTH, HEIGHT = 640, 480
+SIDE_SIZE = (1152, 864)
 VIEWS = ("head", "left_wrist", "side")
 
 
 def png(pixels: np.ndarray) -> bytes:
     """Encode a raw RGB frame without overlays or ancillary metadata."""
     # Receipt validation also re-encodes unpacked scanlines as (H, W*3).
-    if pixels.dtype != np.uint8 or pixels.shape not in (
-        (HEIGHT, WIDTH, 3),
-        (HEIGHT, WIDTH * 3),
-    ):
-        raise ValueError(f"Expected {WIDTH}x{HEIGHT} uint8 RGB")
+    for width, height in ((WIDTH, HEIGHT), SIDE_SIZE):
+        if pixels.dtype == np.uint8 and pixels.shape in ((height, width, 3), (height, width * 3)):
+            break
+    else:
+        raise ValueError("Expected a supported camera size and uint8 RGB")
 
     def chunk(tag, data):
         return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data))
 
-    header = struct.pack(">2I5B", WIDTH, HEIGHT, 8, 2, 0, 0, 0)
+    header = struct.pack(">2I5B", width, height, 8, 2, 0, 0, 0)
     rows = b"".join(b"\0" + row.tobytes() for row in pixels)
     return (
         b"\x89PNG\r\n\x1a\n"
@@ -35,7 +36,7 @@ def png(pixels: np.ndarray) -> bytes:
 class Cameras:
     """Use private FK so the simulated state stays frozen during every capture."""
 
-    def __init__(self, model, camera_names=VIEWS):
+    def __init__(self, model, camera_names=VIEWS, *, detailed_side=False):
         self.camera_names = tuple(camera_names)
         if not self.camera_names or len(set(self.camera_names)) != len(self.camera_names):
             raise ValueError("Expected a non-empty sequence of distinct camera names")
@@ -43,7 +44,17 @@ class Cameras:
             model.camera(name)  # Validate mounts before allocating a GL context.
         self.model = model
         self._snapshot = mujoco.MjData(model)
-        self._renderer = mujoco.Renderer(model, height=HEIGHT, width=WIDTH)
+        self._sizes = {
+            name: SIDE_SIZE if detailed_side and name == "side" else (WIDTH, HEIGHT)
+            for name in self.camera_names
+        }
+        self._renderers = {}
+        try:
+            for width, height in dict.fromkeys(self._sizes.values()):
+                self._renderers[width, height] = mujoco.Renderer(model, height=height, width=width)
+        except Exception:
+            self.close()
+            raise
         self._options = mujoco.MjvOption()
         self._options.geomgroup[3:] = 0  # Only surfaces. Ignore collision proxies.
         self._options.sitegroup[:] = 0
@@ -55,7 +66,9 @@ class Cameras:
         self.close()
 
     def close(self):
-        self._renderer.close()
+        for renderer in self._renderers.values():
+            renderer.close()
+        self._renderers.clear()
 
     def _calibration(self, name, base):
         # OpenGL camera axes (right, up, back) to image (right, down, forward).
@@ -65,11 +78,12 @@ class Cameras:
         transform[:3, :3] = rotation.T @ camera.xmat.reshape(3, 3) @ np.diag([1.0, -1.0, -1.0])
         transform[:3, 3] = rotation.T @ (camera.xpos - origin)
         fovy = self.model.camera(name).fovy[0]
-        f = round(float(HEIGHT / (2 * np.tan(np.deg2rad(fovy) / 2))), 9)
+        width, height = self._sizes[name]
+        f = round(float(height / (2 * np.tan(np.deg2rad(fovy) / 2))), 9)
         # Integer u,v index pixel centers, beginning at (0,0) in the top left.
         intrinsic = [
-            [f, 0.0, (WIDTH - 1) / 2],
-            [0.0, f, (HEIGHT - 1) / 2],
+            [f, 0.0, (width - 1) / 2],
+            [0.0, f, (height - 1) / 2],
             [0.0, 0.0, 1.0],
         ]
         return {
@@ -96,7 +110,10 @@ class Cameras:
         mujoco.mj_camlight(self.model, frame)
         images, calibration = [], []
         for name in self.camera_names:
-            self._renderer.update_scene(frame, camera=name, scene_option=self._options)
-            images.append(self._renderer.render())
+            renderer = self._renderers[self._sizes[name]]
+            renderer.update_scene(frame, camera=name, scene_option=self._options)
+            images.append(renderer.render())
             calibration.append(self._calibration(name, base))
+            if SIDE_SIZE in self._sizes.values():
+                calibration[-1]["size_px"] = list(self._sizes[name])
         return images, calibration

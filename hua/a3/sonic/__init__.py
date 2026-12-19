@@ -1,14 +1,19 @@
 """Simulation-only adapter for AgiBot SONIC."""
 
 
-def check():
+def check(*, backend="sonic"):
     """Check the full model, warm up the policy and cycle the actual OP3 linkage."""
-    from ..gripper import pad_state
+    from ..gripper import FIRM, pad_state
     from ..kitchen_eval import WARMUP
     from ..model import kitchen
     from .controller import SonicPlant
 
-    sim = SonicPlant(kitchen())
+    if backend == "walk-ik":
+        from ..walk_ik import WalkIK
+
+        sim = WalkIK(kitchen(pad_model=FIRM))
+    else:
+        sim = SonicPlant(kitchen())
     sim.hold(WARMUP // 20, trim=False)
     sim.hold(32, grip=1)
     closed = pad_state(sim.data, "left")[1]

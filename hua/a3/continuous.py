@@ -81,6 +81,13 @@ def can_continue(primary, before):
     return True
 
 
+def bounded_delta(delta, maximum):
+    length = math.hypot(*delta)
+    if length <= maximum:
+        return delta
+    return [d * maximum / length for d in delta]
+
+
 def on_track(obs):
     # Measured poses are expressed relative to the latest reference ground frame.
     x, y, _, roll, pitch, yaw = obs["measured"]["pelvis"]

@@ -102,6 +102,15 @@ def execute(viewer, body, provider, revision, request, raw, folder, turns, save)
     task = viewer.task
     dialogue = json.loads(request.payload).get("dialogue")
     pending = None
+    limit = viewer.rtc_distance
+
+    def cancel_join():
+        # A changed goal or failed landing check can invalidate a prepared seam.
+        if body.sim.join is not None:
+            body.sim.stop_join()
+            body.observation = None
+            turns[-2]["joined"] = False
+            row["end_ms"] = body.sim.ms
 
     def allowed():
         return (
@@ -125,7 +134,7 @@ def execute(viewer, body, provider, revision, request, raw, folder, turns, save)
             if not allowed():
                 return
             req = body.decisions.request(task, viewer.limit - viewer.round, obs, rgb, dialogue)
-            req = RouteRequest(GUIDE, req.payload, rgb)
+            req = RouteRequest(GUIDE.replace("0.1 to 2.5", f"0.1 to {limit:g}"), req.payload, rgb)
             viewer.round += 1
             viewer.rgb = rgb
             viewer.phase = "planning"
@@ -151,10 +160,39 @@ def execute(viewer, body, provider, revision, request, raw, folder, turns, save)
         save(folder / "trace.json", {"turns": turns})
         pending = (pool.submit(_infer, provider, req), info, path)
 
+        def ready():
+            with viewer.cv:
+                if (
+                    viewer.revision != revision
+                    or viewer.single
+                    or viewer.paused
+                    or time.monotonic() - viewer.last_seen > 15
+                    or not pending[0].done()
+                ):
+                    return None
+            reply, error, _ = pending[0].result()
+            plan = None if error else decode(reply)
+            if plan:
+                return continuous.bounded_delta([plan["dx"], plan["dy"]], limit)
+
+        return ready
+
     with ThreadPoolExecutor(max_workers=1, thread_name_prefix="hua-route") as pool:
         shift = None
         while True:
-            result, error = body.apply(raw, row["request"], on_progress=prefetch, shift_xy=shift)
+            result, error = body.apply(
+                raw,
+                row["request"],
+                on_progress=prefetch,
+                shift_xy=shift,
+                walk_limit=None if row.get("rtc") else limit,
+            )
+            if result == "accepted" and limit < 2.5:
+                row["executed_action"] = body.decisions.history[-1]["action"]
+            if body.sim.natural:
+                if result != "accepted":
+                    cancel_join()
+                row["joined"] = body.sim.join is not None
             row.update(result=result, error=error, end_ms=body.sim.ms)
             if pending is None:
                 viewer.complete(revision, result, error)
@@ -190,6 +228,7 @@ def execute(viewer, body, provider, revision, request, raw, folder, turns, save)
                     or viewer.single
                     or time.monotonic() - viewer.last_seen > 15
                 ):
+                    cancel_join()
                     row["result"] = "superseded"
                     viewer.complete(revision, "superseded")
                     return
@@ -206,10 +245,11 @@ def execute(viewer, body, provider, revision, request, raw, folder, turns, save)
             elif proposal["dx"] == proposal["dy"] == 0:
                 reason = "stationary observation requested"
             else:
-                delta = [proposal["dx"], proposal["dy"]]
+                delta = continuous.bounded_delta([proposal["dx"], proposal["dy"]], limit)
                 row.update(planned_xy=delta, landing_pose=actual["measured"]["pelvis"])
                 adjustment, reason = compensate(actual, delta)
             if reason:
+                cancel_join()
                 row.update(result="discarded", error=reason)
                 viewer.complete(revision, "discarded", reason)
                 return
@@ -226,6 +266,7 @@ def execute(viewer, body, provider, revision, request, raw, folder, turns, save)
                     or viewer.single
                     or time.monotonic() - viewer.last_seen > 15
                 ):
+                    cancel_join()
                     row["result"] = "superseded"
                     viewer.complete(revision, "superseded")
                     return

@@ -9,36 +9,49 @@ from queue import SimpleQueue
 import mujoco as mj
 import numpy as np
 
-from .model import kitchen
+from .model import recorded_kitchen
 
 
-def load_recording(folder):
+def load_recording(folder, *, with_velocity=True):
+    """Read an original log or a sampled visualization, keeping physics timing intact."""
     folder = Path(folder)
-    if folder.name == "physics.npz":
-        folder = folder.parent
+    if folder.name in ("physics.npz", "replay.npz"):
+        path, folder = folder, folder.parent
+    else:
+        path = folder / "physics.npz"
+        if not path.exists() and (folder / "replay.npz").is_file():
+            path = folder / "replay.npz"
     scene = json.loads((folder / "scene.json").read_bytes())
     if scene.get("robot") != "a3" or scene.get("scene") != "kitchen":
         raise ValueError("Expected a saved A3 kitchen world")
-    model = kitchen(scene["seed"])
-    with np.load(folder / "physics.npz", allow_pickle=False) as stream:
-        poses, velocities = stream["qpos"], stream["qvel"]
+    model = recorded_kitchen(scene)
+    with np.load(path, allow_pickle=False) as stream:
+        step_ms = 1
+        if path.name == "replay.npz":
+            step_ms = stream["step_ms"].tolist()
+            if type(step_ms) is not int or not 1 <= step_ms <= 1000:
+                raise ValueError("Invalid replay interval")
+        poses = stream["qpos"]
+        velocities = stream["qvel"] if with_velocity else None
     if (
         poses.ndim != 2
         or len(poses) < 2
         or poses.shape[1] != model.nq
-        or velocities.shape != (len(poses), model.nv)
         or not np.isfinite(poses).all()
-        or not np.isfinite(velocities).all()
+        or (
+            with_velocity
+            and (velocities.shape != (len(poses), model.nv) or not np.isfinite(velocities).all())
+        )
     ):
         raise ValueError("Empty or incompatible A3 recording")
-    return model, poses, velocities
+    return model, poses, velocities, step_ms
 
 
 def play(folder, *, start=0, speed=1, once=False):
     import mujoco.viewer as viewer
 
-    model, poses, velocities = load_recording(folder)
-    dt = model.opt.timestep
+    model, poses, velocities, step_ms = load_recording(folder)
+    dt = step_ms / 1000
     duration = (len(poses) - 1) * dt
     if not 0 <= start < duration or not math.isfinite(speed) or speed <= 0:
         raise ValueError(f"Choose --start within [0, {duration:.3f}) seconds and positive --speed")

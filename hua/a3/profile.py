@@ -22,3 +22,66 @@ SYSTEM = SYSTEM_V1 + (
     "Split longer approaches and recheck the new images and measured pose after each segment.\n"
 )
 SYSTEMS = {1: SYSTEM_V1, PROMPT_VERSION: SYSTEM}
+
+NATURAL_V3 = SYSTEM.replace(
+    "Keep pelvis upright at z=1.069",
+    "Start upright at z=1.069, lower or lean up to 15 degrees when necessary",
+) + (
+    "Use a3 neutral mesh dimensions and measured reach in the observation frame. "
+    "For a grasp subtract the rotated TCP offset from the desired pinch center. "
+    "Allow clearance for both tools. Compare wrist distance to the measured shoulder "
+    "and reserve a few cm inside wrist_radius_est_m. Step closer before reaching, "
+    "or lower the pelvis for low targets. Recheck images after repositioning. "
+    "Copy neutral wrists during walking for automatic arm swing.\n"
+)
+SYSTEMS[3] = NATURAL_V3
+NATURAL_SYSTEM = NATURAL_V3 + (
+    "When hands are below a work surface stop short of its edge. First raise the "
+    "open gripper close to your body without reaching forward or lowering your pelvis. "
+    "Inspect the new wrist image. Only extend after both pads clear the edge with "
+    "at least 8 cm margin. Approach above the target, then descend separately. "
+    "If clearance is uncertain, back up and inspect before reaching.\n"
+)
+SYSTEMS[4] = NATURAL_SYSTEM
+
+
+def _walk_ik(prompt):
+    return prompt.replace("SONIC A3-fast", "a walking controller, arm IK").replace(
+        "up to 15 degrees", "up to 6 degrees"
+    ) + (
+        "The walk-ik backend controls balance and foot timing. Use upright, flat-footed "
+        "poses, keep the pelvis over the feet and use separate steps and reaches. "
+        "For transport keep the grasp steady relative to the torso. During closing "
+        "the wrist briefly compensates for pad travel, then returns. Aim the open pad centre at the object. Verify measured poses and "
+        "jaw width after moving.\n"
+    )
+
+
+WALK_SYSTEM = _walk_ik(SYSTEM)
+WALK_NATURAL = _walk_ik(NATURAL_SYSTEM)
+SYSTEMS.update({5: WALK_SYSTEM, 6: WALK_NATURAL})
+
+
+def _grounded(prompt):
+    # Use the original RGB channels and public calibration. No scene-specific hints.
+    return prompt.replace(
+        "upper left of 640x480 images",
+        "upper left. Read each camera's size_px [width,height] and K",
+    ) + (
+        "Resolve each referring expression from the visible scene. First survey the entire "
+        "side view, then compare plausible candidates across views. Use the whole description, "
+        "function, construction, supports, signs of mobility, contents and surrounding landmarks. "
+        "When two candidates share features, cite a distinguishing observation in evidence "
+        "and keep the chosen landmark and its location in progress. Treat previous interpretations "
+        "as hypotheses. Recheck the intended destination before transporting or releasing anything. "
+        "If uncertain, get a better view before committing. Use camera extrinsics for directions.\n"
+        "During manipulation check the object's orientation relative to the pads and gravity. "
+        "A steady jaw width alone cannot rule out rotation. Aim for a balanced grasp and a "
+        "stable resting orientation. Check clearance, support and stability in the images "
+        "before release and verify the requested result after withdrawing.\n"
+    )
+
+
+GROUNDED_WALK = _grounded(WALK_SYSTEM)
+GROUNDED_NATURAL = _grounded(WALK_NATURAL)
+SYSTEMS.update({7: GROUNDED_WALK, 8: GROUNDED_NATURAL})

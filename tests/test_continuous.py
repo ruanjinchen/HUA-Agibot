@@ -76,6 +76,13 @@ class ContinuousTests(unittest.TestCase):
 
     @unittest.skipUnless(os.getenv("HUA_TEST_A3") == "1", "needs A3 renderer")
     def test_early_inference_and_cap(self):
+        self.walk_trial("baseline")
+
+    @unittest.skipUnless(os.getenv("HUA_TEST_A3") == "1", "needs A3 renderer")
+    def test_natural_joins_and_cap(self):
+        self.walk_trial("natural")
+
+    def walk_trial(self, motion):
         from hua.a3.body import open_body
         from hua.a3.demo import A3Demo
         from hua.a3.rtc import RouteRequest
@@ -87,7 +94,7 @@ class ContinuousTests(unittest.TestCase):
         viewer.paused = False
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)
-            with open_body(None, folder) as body:
+            with open_body(None, folder, metadata={"motion": motion}) as body:
                 body.warmup()
                 request = body.request(viewer.task, 3)
                 frames = []
@@ -106,6 +113,15 @@ class ContinuousTests(unittest.TestCase):
                 turns = []
                 viewer.last_seen = time.monotonic()
                 _decide(viewer, provider, body, folder, turns, viewer.revision, request)
+                if motion == "natural":
+                    import numpy as np
+
+                    self.assertEqual([t["joined"] for t in turns], [True, True, False])
+                    for turn in turns[1:]:
+                        index = turn["landing_ms"] // 20
+                        x = [row[0][0, 0] for row in body.sim.logs[index - 1 : index + 2]]
+                        self.assertTrue(np.allclose(np.diff(x) * 50, 0.17, atol=0.015), x)
+                    self.assertAlmostEqual(body.sim.read()[0, 0], 1.8, delta=0.15)
                 self.assertEqual(viewer.round, 3)
                 self.assertEqual(len(frames), 3)
                 self.assertEqual(body.decisions.version, 4, turns)

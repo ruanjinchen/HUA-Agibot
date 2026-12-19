@@ -1,16 +1,14 @@
 """Offline A3 spectator cameras. Only recorded joint and base poses are rendered."""
 
-import json
 import shutil
 import subprocess
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
 import mujoco as mj
-import numpy as np
 
 from .kitchen_video import camera_path
-from .model import kitchen
+from .playback import load_recording
 
 FPS = 25
 
@@ -27,7 +25,7 @@ def _ffmpeg():
 
 
 def render(folder: Path, output: Path, *, view: str = "follow") -> None:
-    """Encode a 1× MP4 from the 1 kHz physics log without stepping the simulator."""
+    """Encode a 1× MP4 from a full log or sampled replay without stepping the simulator."""
     folder, output = Path(folder), Path(output)
     if output.exists():
         raise FileExistsError(output)
@@ -35,18 +33,12 @@ def render(folder: Path, output: Path, *, view: str = "follow") -> None:
         raise ValueError("expected follow or hand")
     if output.suffix.lower() != ".mp4":
         raise ValueError("expected an .mp4 destination")
-    scene = json.loads((folder / "scene.json").read_bytes())
-    if scene.get("robot") != "a3" or scene["scene"] != "kitchen":
-        raise ValueError("Expected an AgiBot A3 kitchen recording")
-    model = kitchen(scene["seed"])
-    with np.load(folder / "physics.npz", allow_pickle=False) as archive:
-        qpos = archive["qpos"]
-    if qpos.ndim != 2 or qpos.shape[1] != model.nq or len(qpos) < 2:
-        raise ValueError("incompatible A3 physics log")
-    # Row zero is the initial pose. The last row marks the end of the final interval.
-    poses = qpos[: -1 : 1000 // FPS]
-    if not np.isfinite(qpos).all():
-        raise ValueError("non-finite A3 pose")
+    model, qpos, _, step_ms = load_recording(folder, with_velocity=False)
+    stride, remainder = divmod(1000, FPS * step_ms)
+    if remainder:
+        raise ValueError(f"Recording interval must divide {1000 // FPS} ms for {FPS} fps")
+    # The last row marks the end of the final interval.
+    poses = qpos[:-1:stride]
     hand = view == "hand"
     data = mj.MjData(model)
     camera = mj.MjvCamera()
