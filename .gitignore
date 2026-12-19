@@ -34,3 +34,7 @@ dist/
 !/a3_description/meshes/*/*.STL
 !/omnipicker_3_description/meshes/*.STL
 !/policy/sonic/089_step136000/model_step_136000_a3_fast.onnx
+
+# Public demo only. Keep complete simulation logs local.
+!/examples/a3-walk-ik/demo.mp4
+!/examples/a3-walk-ik/replay.npz
