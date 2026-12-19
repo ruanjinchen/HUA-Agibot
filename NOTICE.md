@@ -15,7 +15,3 @@ A3-fast motor parameters and observation conventions follow the AgiBot release, 
 ## OmniPicker 3
 
 The project uses a subset of the supplied AgiLink OmniPicker 3 description, version 1.0.0, including the OP3 P0 URDF, STL meshes, vendor documentation and reference linkage script. [The supplied package metadata](omnipicker_3_description/package.xml) identifies the license as BSD without specifying the variant. No standalone text was provided in that source folder. The packaging identifier LicenseRef-OmniPicker-BSD reflects this metadata. Confirm applicable redistribution terms with the supplier before publication.
-
-## University marks
-
-The seal and institutional crests under docs/media belong to [The University of Hong Kong](https://www.hku.hk/en/about-hku/university-identity), [Tsinghua University](https://vi.tsinghua.edu.cn/gk/xxbz/xh.htm) and [Shanghai Jiao Tong University](https://vi.sjtu.edu.cn/index.php/articles/bulletin/13). Each institution sets its own terms for use of its mark.

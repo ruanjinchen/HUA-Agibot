@@ -1,0 +1,36 @@
+{
+  "evaluated_goal": "Take the beverage can from the dining table and put it on the upper shelf of the pantry rack.",
+  "placement_complete": false,
+  "physical_goal": false,
+  "passed": false,
+  "checks": {
+    "window": true,
+    "standing": true,
+    "initial_table": true,
+    "initial_support": true,
+    "correct_grasp": true,
+    "lifted": true,
+    "sustained_transport": true,
+    "transport_to_target": true,
+    "commanded_release": true,
+    "hand_open": true,
+    "inside": true,
+    "supported": true,
+    "stable": false
+  },
+  "quality": {
+    "hand_clear": true,
+    "independent_support": true
+  },
+  "steps": 47080,
+  "held_ms": 22963,
+  "travel_m": 2.2497903513926456,
+  "object_m": 2.303216748189025,
+  "turn_deg": 0.22783960680505883,
+  "lift_m": 0.27621822719843936,
+  "withdrawal_min_m": 0.14566994924459373,
+  "upper_min_N": 0.7479105493769609,
+  "support_N": 0.76384062863411,
+  "final_tilt_max_deg": 0.2261263590519902,
+  "drift_mm": 0.42464599900266664
+}

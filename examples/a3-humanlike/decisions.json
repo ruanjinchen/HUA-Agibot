@@ -1,0 +1,718 @@
+[
+  {
+    "at_ms": 1800,
+    "end_ms": 1800,
+    "result": "rejected",
+    "error": "left wrist IK gap 0.283 m, 24.0 deg; lower pelvis within limits or lean toward the target",
+    "action": {
+      "type": "five_point",
+      "state_version": 1,
+      "duration_s": 6.5,
+      "support": "alternate",
+      "grip": 0,
+      "pelvis": [
+        2.45,
+        0,
+        1.06865,
+        0,
+        0,
+        0
+      ],
+      "left_wrist": [
+        0.03496,
+        0.27398,
+        0.88274,
+        14.73871,
+        62.3013,
+        12.55354
+      ],
+      "right_wrist": [
+        0.03481,
+        -0.27404,
+        0.88227,
+        -14.73871,
+        62.3013,
+        -12.55354
+      ],
+      "left_ankle": [
+        2.45233,
+        0.12915,
+        0.06736,
+        0,
+        0,
+        0
+      ],
+      "right_ankle": [
+        2.45124,
+        -0.12912,
+        0.06736,
+        0,
+        0,
+        0
+      ]
+    },
+    "evidence": "The short red cylinder has a silver pull-tab top. It stands near the front edge of the dining table, left of the green carton. The taller blue container has a narrow white top. The front table legs are about 3.5 m ahead, with clear floor between them and the robot.",
+    "progress": "Approaching the red can in two walking segments. The likely pantry rack is to the right of the table, with a black frame, wooden shelves, lower doors and a blue bottle on top. The gray three-tier unit to the left has casters. Recheck both before transport."
+  },
+  {
+    "at_ms": 1800,
+    "end_ms": 11800,
+    "result": "accepted",
+    "action": {
+      "type": "five_point",
+      "state_version": 1,
+      "duration_s": 6.5,
+      "support": "alternate",
+      "grip": 0,
+      "pelvis": [
+        2.45,
+        -0.1,
+        1.06865,
+        0,
+        0,
+        0
+      ],
+      "left_wrist": [
+        2.48496,
+        0.17398,
+        0.88274,
+        14.73871,
+        62.3013,
+        12.55354
+      ],
+      "right_wrist": [
+        2.48481,
+        -0.37404,
+        0.88227,
+        -14.73871,
+        62.3013,
+        -12.55354
+      ],
+      "left_ankle": [
+        2.45233,
+        0.02915,
+        0.06736,
+        0,
+        0,
+        0
+      ],
+      "right_ankle": [
+        2.45124,
+        -0.22912,
+        0.06736,
+        0,
+        0,
+        0
+      ]
+    },
+    "evidence": "The red beverage can has a silver pull-tab top and stands near the front edge of the dining table, left of the green carton. The floor ahead is clear. The previous walking command left the wrists behind, causing the IK rejection.",
+    "progress": "Retrying the first approach with both neutral wrists translated together with the pelvis and feet. The likely pantry rack is right of the table, with a black frame, wooden shelves, lower doors and a blue bottle above. The gray rack on the left has casters. Recheck both before transport."
+  },
+  {
+    "at_ms": 11800,
+    "end_ms": 16080,
+    "result": "accepted",
+    "action": {
+      "type": "five_point",
+      "state_version": 2,
+      "duration_s": 2.4,
+      "support": "alternate",
+      "grip": 0,
+      "pelvis": [
+        0.63,
+        -0.02,
+        1.06865,
+        0,
+        0,
+        0
+      ],
+      "left_wrist": [
+        0.66496,
+        0.25398,
+        0.88274,
+        14.73871,
+        62.3013,
+        12.55354
+      ],
+      "right_wrist": [
+        0.66481,
+        -0.29404,
+        0.88227,
+        -14.73871,
+        62.3013,
+        -12.55354
+      ],
+      "left_ankle": [
+        0.63233,
+        0.10915,
+        0.06736,
+        0,
+        0,
+        0
+      ],
+      "right_ankle": [
+        0.63124,
+        -0.14912,
+        0.06736,
+        0,
+        0,
+        0
+      ]
+    },
+    "evidence": "The head and side views place the red pull-tab can about 1.1 m ahead and 0.25 m left, near the front edge of the table. The floor is clear for another 0.63 m step.",
+    "progress": "Moving into reach of the red can left of the green carton. The likely pantry rack is right of the table, with a black frame, wooden shelves, lower doors and a blue bottle on top. The gray three-tier cart on the left has casters. Recheck the rack before carrying the can."
+  },
+  {
+    "at_ms": 16080,
+    "end_ms": 18100,
+    "result": "accepted",
+    "action": {
+      "type": "five_point",
+      "state_version": 3,
+      "duration_s": 1.5,
+      "support": "both",
+      "grip": 0,
+      "pelvis": [
+        0,
+        0,
+        1.06865,
+        0,
+        0,
+        0
+      ],
+      "left_wrist": [
+        0.163,
+        0.29,
+        1.019,
+        0,
+        15,
+        0
+      ],
+      "right_wrist": [
+        0.03481,
+        -0.27404,
+        0.88227,
+        -14.73871,
+        62.3013,
+        -12.55354
+      ],
+      "left_ankle": [
+        0.00233,
+        0.12915,
+        0.06736,
+        0,
+        0,
+        0
+      ],
+      "right_ankle": [
+        0.00124,
+        -0.12912,
+        0.06736,
+        0,
+        0,
+        0
+      ]
+    },
+    "evidence": "The upright red can has a silver pull-tab lid and stands left of the green carton near the table’s front edge. The front approach is clear. The two views place its center near [0.48,0.29,0.95] m, with some uncertainty in height.",
+    "progress": "Moving the open left gripper about 0.12 m short of the can to check alignment and tabletop clearance. The likely pantry rack is on the right, with a black frame, wooden shelves, lower doors and a blue bottle on top. The gray cart to the left has casters. Recheck the rack before transport."
+  },
+  {
+    "at_ms": 18100,
+    "end_ms": 19460,
+    "result": "accepted",
+    "action": {
+      "type": "five_point",
+      "state_version": 4,
+      "duration_s": 0.85,
+      "support": "both",
+      "grip": 0,
+      "pelvis": [
+        0,
+        0,
+        1.06865,
+        0,
+        0,
+        0
+      ],
+      "left_wrist": [
+        0.278,
+        0.279,
+        1.008,
+        0,
+        12,
+        0
+      ],
+      "right_wrist": [
+        0.03481,
+        -0.27404,
+        0.88227,
+        -14.73871,
+        62.3013,
+        -12.55354
+      ],
+      "left_ankle": [
+        0.00233,
+        0.12915,
+        0.06736,
+        0,
+        0,
+        0
+      ],
+      "right_ankle": [
+        0.00124,
+        -0.12912,
+        0.06736,
+        0,
+        0,
+        0
+      ]
+    },
+    "evidence": "The wrist and head views place the upright red pull-tab can near [0.481,0.279,0.965] m. The open jaws are 0.115 m apart, with a clear frontal approach and room on both sides of the can.",
+    "progress": "Advancing the open left gripper around the can’s middle to check alignment before closing. The likely pantry rack is right of the dining table, with wooden shelves, a black frame, lower doors and a blue bottle on top. The gray three-tier cart on the left has casters. Recheck the destination before transport."
+  },
+  {
+    "at_ms": 19460,
+    "end_ms": 21260,
+    "grip_at_ms": 20620,
+    "result": "accepted",
+    "action": {
+      "type": "five_point",
+      "state_version": 5,
+      "duration_s": 0.65,
+      "support": "both",
+      "grip": 1,
+      "pelvis": [
+        0,
+        0,
+        1.06865,
+        0,
+        0,
+        0
+      ],
+      "left_wrist": [
+        0.278,
+        0.279,
+        1.008,
+        0,
+        12,
+        0
+      ],
+      "right_wrist": [
+        0.03481,
+        -0.27404,
+        0.88227,
+        -14.73871,
+        62.3013,
+        -12.55354
+      ],
+      "left_ankle": [
+        0.00233,
+        0.12915,
+        0.06736,
+        0,
+        0,
+        0
+      ],
+      "right_ankle": [
+        0.00124,
+        -0.12912,
+        0.06736,
+        0,
+        0,
+        0
+      ]
+    },
+    "evidence": "The wrist view shows the upright red pull-tab can centered between both open pads. The measured pinch center is [0.48034,0.27933,0.96285] m, aligned with the can’s middle. Both pads have clearance.",
+    "progress": "Closing the left gripper around the can while holding the wrist steady. Verify the grasp before lifting. The likely pantry rack is right of the dining table, with a black frame, wooden shelves, lower doors and a blue bottle on top. The gray three-tier cart on the left has casters. Recheck the upper shelf before transport."
+  },
+  {
+    "at_ms": 21260,
+    "end_ms": 22880,
+    "result": "accepted",
+    "action": {
+      "type": "five_point",
+      "state_version": 6,
+      "duration_s": 1.1,
+      "support": "both",
+      "grip": 1,
+      "pelvis": [
+        0,
+        0,
+        1.06865,
+        0,
+        0,
+        0
+      ],
+      "left_wrist": [
+        0.26,
+        0.279,
+        1.19,
+        0,
+        12,
+        0
+      ],
+      "right_wrist": [
+        0.03481,
+        -0.27404,
+        0.88227,
+        -14.73871,
+        62.3013,
+        -12.55354
+      ],
+      "left_ankle": [
+        0.00233,
+        0.12915,
+        0.06736,
+        0,
+        0,
+        0
+      ],
+      "right_ankle": [
+        0.00124,
+        -0.12912,
+        0.06736,
+        0,
+        0,
+        0
+      ]
+    },
+    "evidence": "The wrist image shows the upright red pull-tab can centered between the closed pads. Jaw width is 0.06053 m, consistent with gripping the can. The space directly above it is clear.",
+    "progress": "Lifting the can 0.18 m while maintaining its orientation. Verify that it rises securely before carrying it. The pantry rack is right of the dining table, with wooden shelves, a black frame, lower doors and a blue bottle on its upper shelf. The gray cart on the left has casters."
+  },
+  {
+    "at_ms": 22880,
+    "end_ms": 36520,
+    "result": "accepted",
+    "action": {
+      "type": "five_point",
+      "state_version": 7,
+      "duration_s": 7.8,
+      "support": "alternate",
+      "grip": 1,
+      "pelvis": [
+        -0.12,
+        -2,
+        1.06865,
+        0,
+        0,
+        0
+      ],
+      "left_wrist": [
+        0.1,
+        -1.721,
+        1.19,
+        0,
+        12,
+        0
+      ],
+      "right_wrist": [
+        -0.08519,
+        -2.27404,
+        0.88227,
+        -14.73871,
+        62.3013,
+        -12.55354
+      ],
+      "left_ankle": [
+        -0.11767,
+        -1.87085,
+        0.06736,
+        0,
+        0,
+        0
+      ],
+      "right_ankle": [
+        -0.11876,
+        -2.12912,
+        0.06736,
+        0,
+        0,
+        0
+      ]
+    },
+    "evidence": "The wrist and side views confirm that the red can has lifted upright between the pads. The jaw width remains 0.06053 m. The pantry rack to the right has a black frame, wooden shelves, lower cupboard doors and a blue bottle on its upper shelf. The gray shelving unit on the left is a wheeled cart. The floor toward the pantry rack is clear.",
+    "progress": "Carrying the upright can rightward toward the pantry rack, drawing the bent arm slightly closer and stepping back for table clearance. Recheck the grasp, upper shelf and blue bottle position after walking."
+  },
+  {
+    "at_ms": 36520,
+    "end_ms": 40280,
+    "result": "accepted",
+    "action": {
+      "type": "five_point",
+      "state_version": 8,
+      "duration_s": 3.1,
+      "support": "alternate",
+      "grip": 1,
+      "pelvis": [
+        0.56,
+        -0.21,
+        1.06865,
+        0,
+        0,
+        0
+      ],
+      "left_wrist": [
+        0.775,
+        0.069,
+        1.28,
+        0,
+        12,
+        0
+      ],
+      "right_wrist": [
+        0.59481,
+        -0.48404,
+        0.88227,
+        -14.73871,
+        62.3013,
+        -12.55354
+      ],
+      "left_ankle": [
+        0.56233,
+        -0.08085,
+        0.06736,
+        0,
+        0,
+        0
+      ],
+      "right_ankle": [
+        0.56124,
+        -0.33912,
+        0.06736,
+        0,
+        0,
+        0
+      ]
+    },
+    "evidence": "The red can remains upright between the pads after walking, with a measured jaw width of 0.06053 m. The wooden pantry rack ahead has a black frame, lower cupboard doors and a blue bottle on its upper shelf. The shelf area to the bottle’s right is clear. The gray cart across the dining table has casters.",
+    "progress": "Stepping closer to the pantry rack while raising the securely held can for shelf clearance. Target the open upper surface to the right of the blue bottle. Recheck shelf height, reach and can orientation before placing."
+  },
+  {
+    "at_ms": 40280,
+    "end_ms": 41940,
+    "result": "accepted",
+    "action": {
+      "type": "five_point",
+      "state_version": 9,
+      "duration_s": 1.15,
+      "support": "both",
+      "grip": 1,
+      "pelvis": [
+        0,
+        0,
+        1.06865,
+        0,
+        0,
+        0
+      ],
+      "left_wrist": [
+        0.393,
+        0.255,
+        1.255,
+        0,
+        12,
+        0
+      ],
+      "right_wrist": [
+        0.03481,
+        -0.27404,
+        0.88227,
+        -14.73871,
+        62.3013,
+        -12.55354
+      ],
+      "left_ankle": [
+        0.00233,
+        0.12915,
+        0.06736,
+        0,
+        0,
+        0
+      ],
+      "right_ankle": [
+        0.00124,
+        -0.12912,
+        0.06736,
+        0,
+        0,
+        0
+      ]
+    },
+    "evidence": "The red can remains upright between the pads with a jaw width of 0.06053 m. The wooden pantry rack has a black frame, lower cupboard doors and a blue bottle on its upper shelf. The gray rack across the dining table has casters. The clear upper surface to the bottle’s right is approximately 1.07 m high.",
+    "progress": "Moving the held can over the clear right portion of the pantry rack’s upper shelf while maintaining clearance. Check the can’s orientation and position above the shelf before lowering and releasing."
+  },
+  {
+    "at_ms": 41940,
+    "end_ms": 43300,
+    "result": "accepted",
+    "action": {
+      "type": "five_point",
+      "state_version": 10,
+      "duration_s": 0.85,
+      "support": "both",
+      "grip": 1,
+      "pelvis": [
+        0,
+        0,
+        1.06865,
+        0,
+        0,
+        0
+      ],
+      "left_wrist": [
+        0.393,
+        0.255,
+        1.194,
+        0,
+        12,
+        0
+      ],
+      "right_wrist": [
+        0.03481,
+        -0.27404,
+        0.88227,
+        -14.73871,
+        62.3013,
+        -12.55354
+      ],
+      "left_ankle": [
+        0.00233,
+        0.12915,
+        0.06736,
+        0,
+        0,
+        0
+      ],
+      "right_ankle": [
+        0.00124,
+        -0.12912,
+        0.06736,
+        0,
+        0,
+        0
+      ]
+    },
+    "evidence": "The red can remains upright between the pads, with a jaw width of 0.06053 m. Both camera views show clear wooden shelf space beneath it, to the right of the blue bottle. The upper surface is approximately 1.07 m high.",
+    "progress": "Lowering the can 0.061 m toward the upper shelf of the black-framed pantry rack with wooden cupboard doors. The gray wheeled cart remains across the dining table. Check support and stability before opening the gripper."
+  },
+  {
+    "at_ms": 43300,
+    "end_ms": 45060,
+    "grip_at_ms": 44420,
+    "result": "accepted",
+    "action": {
+      "type": "five_point",
+      "state_version": 11,
+      "duration_s": 0.6,
+      "support": "both",
+      "grip": 0,
+      "pelvis": [
+        0,
+        0,
+        1.06865,
+        0,
+        0,
+        0
+      ],
+      "left_wrist": [
+        0.393,
+        0.255,
+        1.194,
+        0,
+        12,
+        0
+      ],
+      "right_wrist": [
+        0.03481,
+        -0.27404,
+        0.88227,
+        -14.73871,
+        62.3013,
+        -12.55354
+      ],
+      "left_ankle": [
+        0.00233,
+        0.12915,
+        0.06736,
+        0,
+        0,
+        0
+      ],
+      "right_ankle": [
+        0.00124,
+        -0.12912,
+        0.06736,
+        0,
+        0,
+        0
+      ]
+    },
+    "evidence": "The red can is upright between the pads, with its base at the wooden shelf surface. The head and side views show clear space around the can to the right of the blue bottle.",
+    "progress": "Opening the gripper over the upper shelf of the black-framed pantry rack with lower cupboard doors. The gray wheeled cart remains across the dining table. Verify that the can stands independently, then withdraw and confirm placement."
+  },
+  {
+    "at_ms": 45060,
+    "end_ms": 46580,
+    "result": "accepted",
+    "action": {
+      "type": "five_point",
+      "state_version": 12,
+      "duration_s": 1.0,
+      "support": "both",
+      "grip": 0,
+      "pelvis": [
+        0,
+        0,
+        1.06865,
+        0,
+        0,
+        0
+      ],
+      "left_wrist": [
+        0.22,
+        0.255,
+        1.231,
+        0,
+        12,
+        0
+      ],
+      "right_wrist": [
+        0.03481,
+        -0.27404,
+        0.88227,
+        -14.73871,
+        62.3013,
+        -12.55354
+      ],
+      "left_ankle": [
+        0.00233,
+        0.12915,
+        0.06736,
+        0,
+        0,
+        0
+      ],
+      "right_ankle": [
+        0.00124,
+        -0.12912,
+        0.06736,
+        0,
+        0,
+        0
+      ]
+    },
+    "evidence": "The wrist view shows the red can standing upright on the wooden shelf with clear gaps between the can and both pads. The jaw width is 0.1154 m, confirming the gripper is open.",
+    "progress": "The can has been released on the upper shelf of the black-framed pantry rack, to the right of the blue bottle. Withdrawing the open gripper to verify that the can remains upright and stable."
+  },
+  {
+    "at_ms": 46580,
+    "end_ms": 46580,
+    "result": "finish",
+    "action": {
+      "type": "finish",
+      "state_version": 13
+    },
+    "evidence": "After withdrawal, the head and wrist views show the red beverage can standing upright and unsupported on the upper wooden shelf, to the right of the blue bottle. The open gripper is clear of the can. The side view confirms the black-framed pantry rack with lower cupboard doors, distinct from the gray wheeled cart.",
+    "progress": "Completed and verified. The beverage can is stable on the pantry rack’s upper shelf."
+  }
+]
