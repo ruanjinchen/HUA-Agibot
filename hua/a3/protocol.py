@@ -8,6 +8,8 @@ from ..agent import Request
 from .profile import (
     GROUNDED_NATURAL,
     GROUNDED_WALK,
+    HUMANLIKE_SONIC,
+    HUMANLIKE_WALK,
     NATURAL_SYSTEM,
     NATURAL_V3,
     POINTS,
@@ -83,12 +85,19 @@ class Decisions:
         self.history = deque(maxlen=5)
         self.version = 1
         self.planner = None
-        self.grounded = system in (GROUNDED_WALK, GROUNDED_NATURAL)
-        self.walk_ik = self.grounded or system in (WALK_SYSTEM, WALK_NATURAL)
-        if system in (NATURAL_V3, NATURAL_SYSTEM, WALK_NATURAL, GROUNDED_NATURAL):
+        humanlike = system in (HUMANLIKE_WALK, HUMANLIKE_SONIC)
+        self.grounded = humanlike or system in (GROUNDED_WALK, GROUNDED_NATURAL)
+        self.walk_ik = system in (
+            WALK_SYSTEM,
+            WALK_NATURAL,
+            GROUNDED_WALK,
+            GROUNDED_NATURAL,
+            HUMANLIKE_WALK,
+        )
+        if humanlike or system in (NATURAL_V3, NATURAL_SYSTEM, WALK_NATURAL, GROUNDED_NATURAL):
             from .natural import Reach
 
-            self.planner = Reach()
+            self.planner = Reach(humanlike=humanlike)
             self.planner.lift_first = system != NATURAL_V3
 
     def request(self, task, remaining, observation, images, dialogue=None):

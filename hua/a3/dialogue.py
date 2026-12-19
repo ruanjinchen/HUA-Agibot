@@ -35,7 +35,7 @@ class ChatViewer(LiveViewer):
         self.motion = getattr(args, "motion", "baseline")
         self.backend = getattr(args, "backend", "sonic")
         self.rtc_distance = getattr(args, "rtc_distance", None) or (
-            1.2 if self.motion == "natural" else 2.5
+            1.2 if self.motion in ("natural", "humanlike") else 2.5
         )
         self.rtc = getattr(args, "rtc", False)
         self.scene, self.task, self.limit, self.recorded = "kitchen", "", 0, False

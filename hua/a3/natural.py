@@ -74,6 +74,8 @@ def proprio(sim, f):
                 float(np.linalg.norm(d.body(side + "_wrist_yaw_Link").xpos - shoulder)), 4
             ),
         }
+        if sim.humanlike:
+            reach[side]["elbow_xyz"] = local(d.joint(side + "_elbow_joint").xanchor)
     return {
         "a3": sim.specs,
         "reach": reach,
@@ -83,10 +85,11 @@ def proprio(sim, f):
 
 
 class Reach:
-    def __init__(self):
-        self.ik = ReferenceIK(fixture(tools=False).compile(), DEFAULT)
+    def __init__(self, *, humanlike=False):
+        self.humanlike = humanlike
+        self.ik = ReferenceIK(fixture(tools=False).compile(), DEFAULT, humanlike=humanlike)
         self.lead = None
-        self.lift_first=True
+        self.lift_first = True
         self.original = None
 
     def check(self, poses, obs):

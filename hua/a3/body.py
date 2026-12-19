@@ -71,14 +71,17 @@ class A3Body:
 def open_body(viewer, folder, *, metadata=None):
     motion = (metadata or {}).get("motion", getattr(viewer, "motion", "baseline"))
     backend = (metadata or {}).get("controller", getattr(viewer, "backend", "sonic"))
+    if motion not in ("baseline", "natural", "humanlike"):
+        raise ValueError(f"Unknown A3 motion {motion}")
+    modes = {"natural": motion == "natural", "humanlike": motion == "humanlike"}
     pad_model = gripper.FIRM if backend == "walk-ik" else gripper.STANDARD
     model = kitchen(pad_model=pad_model)
     if backend == "walk-ik":
         from .walk_ik import WalkIK
 
-        sim = WalkIK(model, viewer, natural=motion == "natural")
+        sim = WalkIK(model, viewer, **modes)
     elif backend == "sonic":
-        sim = SonicPlant(model, viewer, natural=motion == "natural")
+        sim = SonicPlant(model, viewer, **modes)
     else:
         raise ValueError(f"Unknown A3 backend {backend}")
     with Cameras(model, detailed_side=backend == "walk-ik") as cameras:

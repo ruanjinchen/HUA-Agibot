@@ -120,14 +120,15 @@ def verify_five_point(folder, scene, outcome):
         log["body"] == "a3" and all(log[k] == scene[k] for k in ("limit", "task")), "configuration"
     )
     revision = scene.get("prompt_version", 1)
-    _check((revision in (5, 6, 7, 8)) == (backend == "walk-ik"), "controller prompt")
+    _check((revision in (5, 6, 7, 8, 9)) == (backend == "walk-ik"), "controller prompt")
     _check(type(revision) is int and revision in SYSTEMS, "prompt version")
-    expected_pad = gripper.FIRM if revision in (7, 8) else gripper.STANDARD
+    expected_pad = gripper.FIRM if revision in (7, 8, 9) else gripper.STANDARD
     _check(scene.get("pad_model", gripper.STANDARD) == expected_pad, "pad model")
+    expected_motion = "natural" if revision in (3, 4, 6, 8) else "baseline"
+    if revision in (9, 10):
+        expected_motion = "humanlike"
     _check(
-        scene.get("motion", "baseline")
-        == summary.get("motion", "baseline")
-        == ("natural" if revision in (3, 4, 6, 8) else "baseline"),
+        scene.get("motion", "baseline") == summary.get("motion", "baseline") == expected_motion,
         "motion",
     )
     system = SYSTEMS[revision]

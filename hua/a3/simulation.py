@@ -13,12 +13,13 @@ from .sonic.ik import ReferenceIK
 class Simulation:
     """The only live state changes after reset are the integrated motor torques."""
 
-    def __init__(self, model, viewer=None, *, natural=False):
+    def __init__(self, model, viewer=None, *, natural=False, humanlike=False):
         self.viewer = viewer
         self.plant = A3Plant(model)
-        self.natural = natural
+        self.humanlike = humanlike
+        self.natural = natural or humanlike
         self.join = None
-        if natural:
+        if self.natural:
             from .natural import dimensions
 
             self.specs = dimensions(self.plant)
@@ -38,7 +39,10 @@ class Simulation:
         self.ticks = 0
 
         self.ik = ReferenceIK(
-            fixture(tools=False).compile(), self.plant.sensors()[3][:29], links=LINKS
+            fixture(tools=False).compile(),
+            self.plant.sensors()[3][:29],
+            links=LINKS,
+            humanlike=humanlike,
         )
 
     def record(self, ctrl, qpos, qvel):
@@ -64,6 +68,9 @@ class Simulation:
             from .natural import proprio
 
             extra = proprio(self, f)
+        if self.humanlike:
+            for image, camera in zip(photos, cal, strict=True):
+                camera.setdefault("size_px", [image.shape[1], image.shape[0]])
         return {
             **extra,
             "state_version": version,

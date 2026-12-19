@@ -13,13 +13,15 @@ class SonicPlant(Simulation):
     def prompt_version(self):
         from ..profile import PROMPT_VERSION
 
+        if self.humanlike:
+            return 10
         return 4 if self.natural else PROMPT_VERSION
 
     offsets = np.arange(10)
 
-    def __init__(self, model, viewer=None, *, natural=False):
+    def __init__(self, model, viewer=None, *, natural=False, humanlike=False):
         self.controller = Policy()
-        super().__init__(model, viewer, natural=natural)
+        super().__init__(model, viewer, natural=natural, humanlike=humanlike)
         # Single linear drive per OP3. Gains are for simulation only.
         self.kp = np.r_[self.controller.kp, 14000, 14000]
         self.kd = np.r_[self.controller.kd, 160, 160]

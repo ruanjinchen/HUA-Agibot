@@ -66,7 +66,9 @@ def main():
         help="open a read-only front follow view (Mac display number, default 2)",
     )
     for command in (demo, live, chat):
-        command.add_argument("--motion", choices=("baseline", "natural"), default="baseline")
+        command.add_argument(
+            "--motion", choices=("baseline", "natural", "humanlike"), default="baseline"
+        )
     for command in (assets, demo, transfer, live, chat, console):
         command.add_argument(
             "--controller",
@@ -132,7 +134,7 @@ def main():
     chat.add_argument(
         "--rtc-distance",
         type=float,
-        help="RTC translation cap in metres (natural 1.2, baseline 2.5)",
+        help="RTC translation cap in metres (natural and humanlike 1.2, baseline 2.5)",
     )
     chat.add_argument("--output", type=Path, help="new session directory")
     for cmd in (demo, transfer, live):

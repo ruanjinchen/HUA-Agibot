@@ -85,3 +85,43 @@ def _grounded(prompt):
 GROUNDED_WALK = _grounded(WALK_SYSTEM)
 GROUNDED_NATURAL = _grounded(WALK_NATURAL)
 SYSTEMS.update({7: GROUNDED_WALK, 8: GROUNDED_NATURAL})
+
+
+# Keep old prompts byte-for-byte reproducible. No scene landmarks, waypoints or
+# target-specific grasp axes enter this policy.
+_COMFORT = (
+    "Choose a grasp for the whole motion, including extraction, carrying and release. "
+    "Compare side, oblique and overhead access from the images. For equally secure "
+    "grasps prefer a relaxed bent elbow below the shoulder, a neutral wrist and a "
+    "side or shallow oblique approach. Overhead is available when space or stability "
+    "requires it. The tool points along local +X (pitch 0 forward, +90 straight down). "
+    "Use the images to check clearance for the whole gripper, payload and forearm "
+    "through the motion, allowing for uncertainty in depth. "
+    "If uncertain, stop short, change stance or inspect again. Keep the final approach "
+    "aligned with the free channel between open fingers.\n"
+    "Coordinate shoulder, elbow and wrist in one fluid reach when clear. The controller "
+    "curves the pinch path, preserving your endpoints. Compare elbow_xyz and "
+    "shoulder_xyz under reach for each side. Once clear of support, "
+    "draw the load closer, bend the elbow and let the shoulder relax where safe. "
+    "Combine lift and retraction only with room to spare. Preserve a secure grasp and "
+    "payload orientation, allowing for the measured closed TCP offset. Avoid walking "
+    "with a high outstretched arm. Extend again when close. Leave a free wrist neutral "
+    "for independent swing unless it needs to stay clear. Recheck support before opening.\n"
+)
+
+
+def _humanlike(walk):
+    prompt = NATURAL_V3.replace(
+        "translate all five points together",
+        "translate the body and feet together, allowing a smooth wrist adjustment",
+    )
+    if walk:
+        prompt = _walk_ik(prompt).replace(
+            "For transport keep the grasp steady relative to the torso. ", ""
+        )
+    return _grounded(prompt) + _COMFORT
+
+
+HUMANLIKE_WALK = _humanlike(True)
+HUMANLIKE_SONIC = _humanlike(False)
+SYSTEMS.update({9: HUMANLIKE_WALK, 10: HUMANLIKE_SONIC})

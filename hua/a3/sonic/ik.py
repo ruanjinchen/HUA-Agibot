@@ -24,7 +24,7 @@ class ReferenceIK:
     Only the reference is projected here. No access to live simulation data.
     """
 
-    def __init__(self, model, initial_q, *, links=LINKS):
+    def __init__(self, model, initial_q, *, links=LINKS, humanlike=False):
         self.model, self.data = model, mj.MjData(model)
         joints = [model.joint(name).id for name in BODY]
         self.q = model.jnt_qposadr[joints]
@@ -39,6 +39,16 @@ class ReferenceIK:
         self.prior = np.zeros(29)
         self.prior[12:15] = np.square([0.020, 0.035, 0.023])
         self.prior[15:] = 0.0018**2
+        self.humanlike = humanlike
+        if humanlike:
+            # Permit modest waist yaw and pitch to share a reach, with a small
+            # preference for relaxed shoulders and non-extreme wrists.
+            self.prior[12:15] = np.square([0.018, 0.034, 0.021])
+            self.prior[15:] = np.tile(
+                np.square([0.0035, 0.005, 0.003, 0.002, 0.003, 0.004, 0.004]), 2
+            )
+            self.arms = [(joints[k + 1], joints[k + 3]) for k in (15, 22)]
+            self.arm_jac = np.empty((2, 3, model.nv))
         self.damping = np.diag(self.prior + 0.028**2)
         self.links = [model.body(name).id for name in links[1:]]
         self.jac = np.empty((4, 6, model.nv))
@@ -53,6 +63,21 @@ class ReferenceIK:
         if q.shape != (29,) or not np.isfinite(q).all():
             raise ValueError("expected 29 finite joint angles")
         return np.clip(q, self.lo, self.hi)
+
+    def _comfort(self, lhs, rhs):
+        """Soft elbow tasks in pelvis coordinates, subordinate to the five poses."""
+        m, d = self.model, self.data
+        for sign, (shoulder, elbow) in zip((1, -1), self.arms, strict=True):
+            # Subtract the shoulder Jacobian so lowering the whole torso
+            # cannot satisfy the preference for a low elbow.
+            for out, joint in zip(self.arm_jac, (shoulder, elbow), strict=True):
+                mj.mj_jac(m, d, out, None, d.xanchor[joint], m.jnt_bodyid[joint])
+            offset = d.xanchor[elbow] - d.xanchor[shoulder]
+            error = np.array([sign * 0.055 - offset[1], min(0.0, -0.18 - offset[2])])
+            jac = (self.arm_jac[1] - self.arm_jac[0])[1:, self.v]
+            weight = np.array([0.026, 0.036 if error[1] < 0 else 0.0]) ** 2
+            lhs += jac.T @ (weight[:, None] * jac)
+            rhs += jac.T @ (weight * error)
 
     def solve(self, poses, *, seed=None):
         """Solve one (5, 7) XYZ/WXYZ frame. Explicit seeds leave history unchanged."""
@@ -86,6 +111,8 @@ class ReferenceIK:
             jac = self.jac.reshape(24, m.nv)[:, self.v]
             lhs = jac.T @ jac + self.damping
             rhs = jac.T @ self.error.ravel() + self.prior * (self.rest - q)
+            if self.humanlike:
+                self._comfort(lhs, rhs)
             # If a wrist or ankle hits its limit, let the remaining joints
             # absorb the residual before applying the per-iteration bound.
             step = _step(lhs, rhs)

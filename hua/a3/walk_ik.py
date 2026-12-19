@@ -126,10 +126,12 @@ class WalkIK(Simulation):
 
     @property
     def prompt_version(self):
+        if self.humanlike:
+            return 9
         return 8 if self.natural else 7
 
-    def __init__(self, model, viewer=None, *, natural=False):
-        super().__init__(model, viewer, natural=natural)
+    def __init__(self, model, viewer=None, *, natural=False, humanlike=False):
+        super().__init__(model, viewer, natural=natural, humanlike=humanlike)
         self.balance = Balance(self.plant)
         self.upper = self.plant.sensors()[3][12:29].copy()
         self.rate = np.zeros(17)

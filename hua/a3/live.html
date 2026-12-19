@@ -341,13 +341,17 @@ function chatControls(){
   $("endSession").disabled=busy||locked;
   $("confirmAction").disabled=busy||locked;
 }
+function motionLabel(mode){
+  if(mode==="humanlike")return tr("Humanlike · ","类人动作 · ");
+  return mode==="natural"?tr("Natural · ","拟人 · "):"";
+}
 function paintChat(s){
   const c=s.chat,p=s.phase,left=Math.max(0,s.limit-s.round);
   if(awaitingRevision!==null&&c.revision!==awaitingRevision)awaitingRevision=null;
   const scene=s.scene==="kitchen"?tr("Kitchen","厨房"):tr("Shelf","货架");
   write("sceneName",scene+" · "+tr("Episode ","第 ")+pad(c.episode)+tr(""," 场")+" · "+c.provider);
   write("task",s.task||tr("Chat with AgiBot A3","与 AgiBot A3 对话"));
-  write("source",(c.motion==="natural"?tr("Natural · ","拟人 · "):"")+(s.recorded?tr("Offline demo","离线演示"):c.rtc?tr("Walk & plan","边走边规划"):c.continuous?tr("Continuous walking","连续行走"):tr("Live chat","实时交互")));
+  write("source",motionLabel(c.motion)+(s.recorded?tr("Offline demo","离线演示"):c.rtc?tr("Walk & plan","边走边规划"):c.continuous?tr("Continuous walking","连续行走"):tr("Live chat","实时交互")));
   write("remaining",tr(left+" of "+s.limit+" requests left","剩余 "+left+" / "+s.limit+" 次请求"));
   $("remaining").classList.toggle("low",left<4);
   renderMessages(c.messages);
@@ -459,7 +463,7 @@ function paint(s){
   if(s.chat)paintChat(s);
   else{
     write("task",s.transfer?tr(s.task,"把餐桌上的饮料罐放到食品架上层。"):s.task);
-    write("source",(s.motion==="natural"?tr("Natural · ","拟人 · "):"")+(s.transfer?tr("Local transfer","本地视觉搬罐"):s.recorded?tr("Offline demo","离线演示"):tr("Live model","模型接入")));
+    write("source",motionLabel(s.motion)+(s.transfer?tr("Local transfer","本地视觉搬罐"):s.recorded?tr("Offline demo","离线演示"):tr("Live model","模型接入")));
   }
   $("source").classList.toggle("provider",!s.recorded);
   write("time",clock(s.ms));write("number",tr("Round ","第 ")+pad(s.round)+tr(""," 轮"));

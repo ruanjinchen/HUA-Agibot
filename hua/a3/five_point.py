@@ -81,7 +81,7 @@ def cruise(t, r):
     return np.where(t < r, ramp, np.where(t > 1 - r, 1 - r - ramp, t - r / 2)) / (1 - r)
 
 
-def _interpolate(a, b, count, steps, support, *, natural=False, lead=None, swing=False):
+def _interpolate(a, b, count, steps, support, *, natural=False, lead=None, swing=False, free=None):
     """Rigid heading interpolation + residuals. Each contact is held until lift-off."""
     t = np.linspace(0, 1, count + 1)
     u = t if steps > 1 else _smooth(t)
@@ -115,13 +115,18 @@ def _interpolate(a, b, count, steps, support, *, natural=False, lead=None, swing
             out[:, :3, :3] += (sway[:, None] * heading.apply([0, 1, 0]))[:, None, :]
             if steps > 1:
                 out[:, 0, 2] -= envelope * (0.03 + 0.004 * np.cos(2 * phase))
-                if swing:
+                if swing or free:
+                    stride = b[0, 0]
+                    if free is not None:
+                        stride = np.hypot(*b[0, :2]) * (1 if first_left else -1)
                     arc = (
-                        np.clip(0.16 * b[0, 0] * HZ / count, -0.055, 0.055)
+                        np.clip(0.16 * stride * HZ / count, -0.055, 0.055)
                         * np.cos(phase)
                         * envelope
                     )
                     for i, sign in ((1, 1), (2, -1)):
+                        if free is not None and i not in free:
+                            continue
                         out[:, i, :3] += heading.apply(
                             np.c_[sign * arc, np.zeros_like(t), 2 * arc**2]
                         )
@@ -164,9 +169,12 @@ class Path:
     steps: int
     grip: int
     natural: bool = False
+    humanlike: bool = False
 
     @property
     def settle(self):
+        if self.humanlike and self.steps == 0:
+            return 26
         if self.natural:
             return 36 if self.steps == 0 else 22
         return 78 if self.steps == 0 else 46
@@ -299,15 +307,26 @@ def plan(action, version, reference, *, planner=None, obs=None, walk_ik=False):
             and max(a[1:3, 2]) < 1.0
             and max(abs(a[1:3, 0])) < 0.24
         )
+        free = None
+        if planner.humanlike:
+            from . import humanlike
+
+            free = humanlike.free_arms(a, body, obs, grip)
+            swing = False
         poses = _interpolate(
-            a, b, count, steps, support, natural=True, lead=planner.lead, swing=swing
+            a, b, count, steps, support, natural=True, lead=planner.lead, swing=swing, free=free
         )
+        if planner.humanlike:
+            if steps == 0:
+                humanlike.reach(poses, a, b, obs)
+            elif obs["grip"] and grip:
+                humanlike.carry(poses, a, body, obs)
         if planner.original is not None:
             from .natural import gradual
 
             _require(steps > 1, "expected walking correction")
             gradual(Path(poses, steps, grip, True), frame.local(planner.original))
-        if lifts:
+        if lifts and not planner.humanlike:
             _lift_first(poses, a, b, lifts)
         planner.check(poses, obs)
     # Reject leg crossover even between valid endpoints.
@@ -322,4 +341,4 @@ def plan(action, version, reference, *, planner=None, obs=None, walk_ik=False):
     ]
     world = block.reshape(-1, 5, 7)
     world[0] = planner.original if planner and planner.original is not None else reference
-    return Path(world, steps, grip, planner is not None)
+    return Path(world, steps, grip, planner is not None, bool(planner and planner.humanlike))
